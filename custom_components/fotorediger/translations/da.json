@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Foto Rediger",
+        "description": "Installér Foto Rediger? Appen kommer i menuen til venstre og på adressen /fotorediger-start."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Foto Rediger er allerede sat op."
+    }
+  }
+}

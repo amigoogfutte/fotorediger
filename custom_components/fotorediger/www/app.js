@@ -1,0 +1,341 @@
+'use strict';
+const VERSION = '1.0.0';
+const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
+const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
+const IK = {
+  hjem: 'M14.5 5 8 12l6.5 7', fortryd: 'M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3', gentag: 'M15.5 5 20 9.5 15.5 14M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3', mere: 'M5 12h.01M12 12h.01M19 12h.01',
+  stem: 'M9 14.5a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM15 14.5a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 20a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z', juster: 'M4 7h9M18 7h2M4 17h2M11 17h9M15.5 4.5v5M8.5 14.5v5', himmel: 'M7 18.5h10a4 4 0 0 0 .7-7.9A5.8 5.8 0 0 0 6.6 9.800 4.4 4.400 0 0 0 7 18.500Z',
+  folk: 'M12 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c.6-4.200 3.500-6.300 7.500-6.300s6.900 2.100 7.500 6.300', slor: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v.01M18.400 5.600v.01M21 12v.01M18.400 18.400v.01M12 21v.01M5.600 18.400v.01M3 12v.01M5.600 5.600v.01', visk: 'M8.500 19.500 3.800 14.800a1.500 1.500 0 0 1 0-2.100l8.600-8.600a1.500 1.500 0 0 1 2.100 0l5.200 5.200a1.500 1.500 0 0 1 0 2.100l-8.100 8.100ZM8.300 8.200l7.400 7.400M8.500 19.500H20', skaer: 'M7 3v14h14M3 7h14v14',
+  luk: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', ingen: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM6.500 17.500l11-11', drej: 'M19 12a7 7 0 1 1-2.300-5.200M19.500 3.500v4.300h-4.300', spejl: 'M12 4v16M8.500 7.500 3.500 17h5ZM15.500 7.500l5 9.500h-5Z', spejlv: 'M4 12h16M7.500 8.500 17 3.500v5ZM7.500 15.500l9.500 5v-5Z',
+};
+const ik = (n, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"${n === 'mere' || n === 'slor' ? ' stroke-width="2.600"' : ''}><path d="${IK[n]}"/></svg>`;
+
+/* ---------- værktøjer ---------- */
+const SK = { // navn, min, maks
+  loft: ['Løft', 0, 100], eksp: ['Lysstyrke'], kontrast: ['Kontrast'], hoj: ['Lyse områder'], skyg: ['Skygger'], hvid: ['Hvidt'], sort: ['Sort'], temp: ['Varme'], tint: ['Grøn – magenta'], levende: ['Svage farver'], maet: ['Alle farver'],
+  struk: ['Struktur'], klar: ['Dybde i toner'], fin: ['Fine detaljer'], skarp: ['Skarphed', 0, 100], stoj: ['Fjern støj', 0, 100],
+  naer: ['Lys tæt på'], fjern: ['Lys langt væk'], graense: ['Grænsen mellem dem', 0, 100, 50], varmN: ['Varme tæt på'], varmF: ['Varme langt væk'], mLys: ['Lys på motivet'], bLys: ['Lys på baggrunden'],
+  lov: ['Løv: efterår – frodigt'], gylden: ['Aftensol', 0, 100], dis: ['Dis: mere – mindre'], taage: ['Tåge i det fjerne', 0, 100], shR: ['Røde toner'], shG: ['Grønne toner'], shB: ['Blå toner'], vig: ['Kant: mørk – lys'], vigS: ['Kantens afstand', 0, 100, 50], korn: ['Korn', 0, 100], kornS: ['Kornstørrelse', 0, 100, 40],
+  hH: ['Flyt op – ned'], hX: ['Flyt til siden'], hS: ['Størrelse'], hLys: ['Tilpas landskabets lys', 0, 100, 45], hDis: ['Dis ved horisonten', 0, 100, 25], hEv: ['Himlens lysstyrke'], hTemp: ['Himlens varme'], hSlor: ['Uskarp himmel', 0, 100], hStop: ['Stop himlen højere oppe', 0, 100],
+  hud: ['Glat hud', 0, 100], glans: ['Fjern glans', 0, 100], ansLys: ['Lys i ansigtet'], slank: ['Ansigtsbredde: smallere', 0, 100], smil: ['Smil'], ojne: ['Klare øjne', 0, 100], poser: ['Mørke rande væk', 0, 100], ojenstr: ['Øjnenes størrelse'], taender: ['Hvidere tænder', 0, 100], laeber: ['Læbefarve', 0, 100],
+  slor: ['Sløring', 0, 100], slorF: ['Skarpt ved: fjernt – tæt på', 0, 100, 80], slorD: ['Hvor meget er skarpt', 0, 100, 25], slorLys: ['Lyspletter', 0, 100, 40], stemS: ['Styrke', 0, 100, 80], vinkel: ['Ret op', -45, 45], pv: ['Hælder lodret'], ph: ['Hælder vandret'],
+};
+const DELE = {
+  juster: [['loft', 'Løft', ['loft']], ['lys', 'Lys', ['eksp', 'kontrast', 'hoj', 'skyg', 'hvid', 'sort']], ['farve', 'Farver', ['temp', 'tint', 'levende', 'maet']], ['detalje', 'Detaljer', ['struk', 'klar', 'fin', 'skarp', 'stoj']], ['dybde', 'Dybdelys', ['naer', 'fjern', 'graense', 'varmN', 'varmF', 'mLys', 'bLys']], ['land', 'Landskab', ['lov', 'gylden', 'dis', 'taage']], ['mix', 'Farvemix', ['mix']], ['kurve', 'Kurve', ['kurve']], ['sh', 'Sort-hvid', ['sh', 'shR', 'shG', 'shB']], ['kant', 'Kant og korn', ['vig', 'vigS', 'korn', 'kornS']]],
+  folk: [['hud', 'Hud', ['hud', 'glans']], ['ansigt', 'Ansigt', ['ansLys', 'smil', 'slank']], ['ojne', 'Øjne', ['ojne', 'poser', 'ojenstr']], ['mund', 'Mund', ['taender', 'laeber']], ['form', 'Form', ['form']]],
+};
+const FANER = [['stem', 'Stemning'], ['juster', 'Justér'], ['himmel', 'Himmel'], ['folk', 'Folk'], ['slor', 'Slør'], ['visk', 'Visk ud'], ['skaer', 'Beskær']];
+const HIMLE = [['sommer', 'Sommerdag'], ['slor', 'Slørskyer'], ['skydaekke', 'Skydække'], ['guld', 'Sen eftermiddag'], ['solnedgang', 'Solnedgang'], ['rosa', 'Rosa aften'], ['blaatime', 'Blå time'], ['uvejr', 'Uvejr'], ['stjerner', 'Stjerner'], ['nordlys', 'Nordlys']];
+const MIXF = [['Rød', 0], ['Orange', 30], ['Gul', 60], ['Grøn', 120], ['Turkis', 180], ['Blå', 220], ['Lilla', 275], ['Pink', 320]];
+const std = k => SK[k][3] || 0;
+
+/* ---------- tilstand ---------- */
+let P = kopi(Motor.NUL), hist = [], hi = -1, aktiv = 'juster', del = { juster: 'loft', folk: 'hud' }, base = null, navn = 'billede', fil = null, pid = null, exif = null, lapper = [], masker = { himmel: [], motiv: [] }, egen = {}, før = false, V = { z: 1, x: 0, y: 0 }, penselTil = null, penS = 34, penLæg = 1, stregM = null, formNr = 0, mixNr = 0, kurveK = 'm', stemG = 0, billedNr = 0, klipbord = null;
+const scene = $('#scene'), gl = $('#gl');
+
+/* ---------- AI i baggrunden ---------- */
+let W = null, wn = 0; const wv = {}, ai = {};
+function arbejder() {
+  if (W) return W; W = new Worker('ai.js');
+  W.onmessage = e => { const m = e.data; if (m.type === 'hentning') return pille(m.navn === 'dybde' ? 'Henter dybde-hjælperen (kun første gang)' : 'Gør hjælperen klar', m.andel); if (m.type === 'visk') return pille('Fylder hullet ud', m.andel); const f = wv[m.id]; if (f) { delete wv[m.id]; m.fejl ? f[1](new Error(m.fejl)) : f[0](m); } };
+  W.onerror = e => { for (const k in wv) { wv[k][1](new Error(e.message || 'AI-delen kunne ikke starte')); delete wv[k]; } W = null; for (const k in ai) delete ai[k]; };
+  return W;
+}
+const spørg = (o, t) => new Promise((a, b) => { const id = ++wn; wv[id] = [a, b]; arbejder().postMessage({ ...o, id }, t || []); });
+const data = m => { const s = Motor.skaleret(base, m), c = document.createElement('canvas'); c.width = s.width; c.height = s.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(s, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
+const TXT = { himmel: 'Finder himlen', motiv: 'Finder motivet', dybde: 'Måler dybden', ansigter: 'Finder ansigter' };
+function kræv(n) {
+  if (ai[n]) return ai[n]; const nr = billedNr;
+  return ai[n] = (async () => {
+    if (!ai.klar) ai.klar = (async () => { const l = data(768), s = data(1600); ai.w = l.width; ai.h = l.height; await spørg({ op: 'nyt', nr, lille: l, stor: s }); })();
+    await ai.klar; pille(TXT[n], null, true); const r = await spørg({ op: n }); if (nr !== billedNr) return null;
+    if (n === 'ansigter') { Motor.ansigter(r.ansigter); pille(r.ansigter.length ? '' : 'Jeg kan ikke finde et ansigt på billedet', null, false, 2600); }
+    else { if (n !== 'dybde') { masker[n][0] = r.maske; } Motor.maske(n, n === 'dybde' ? r.maske : masker[n][P.mv[n]] || r.maske, ai.w, ai.h); pille(n === 'himmel' && r.andel < .004 ? 'Jeg kan ikke finde himlen. Mal den selv ind med Ret masken' : n === 'motiv' && r.andel < .004 ? 'Jeg kan ikke finde et tydeligt motiv. Prøv Afstand' : '', null, false, 4200); }
+    tegnSnart(); return r;
+  })().catch(e => { delete ai[n]; delete ai.klar; if (nr === billedNr) pille('Det gik ikke: ' + e.message, null, false, 5000); return null; });
+}
+function behov(q = P) { // hvilke AI-lag skal bruges til de valgte indstillinger
+  const b = []; if (q.himmel) b.push('himmel', 'dybde'); if (q.naer || q.fjern || q.varmN || q.varmF || q.taage || q.dis || (q.slor && q.slorKilde === 'dybde')) b.push('dybde'); if (q.mLys || q.bLys || (q.slor && q.slorKilde === 'motiv')) b.push('dybde', 'motiv'); if (['hud', 'glans', 'ansLys', 'slank', 'smil', 'ojne', 'poser', 'ojenstr', 'taender', 'laeber'].some(k => q[k])) b.push('ansigter', 'dybde', 'motiv'); return [...new Set(b)];
+}
+const hentBehov = async () => { for (const n of behov()) await kræv(n); if (P.himmel) await himmelInd(P.himmel); if (P.stem) Motor.lut(P.stem, STEMNINGER.id[P.stem].fn); };
+
+let pt = 0; function pille(t, a, vent, tid) { const p = $('#pille'); clearTimeout(pt); if (!t) { pt = setTimeout(() => p.hidden = true, 150); return; } p.hidden = false; p.textContent = t; if (a != null) p.append(el('i', { style: `transform:scaleX(${a})` })); if (tid) pt = setTimeout(() => p.hidden = true, tid); }
+
+/* ---------- tegning og visning ---------- */
+let rq = 0; function tegnSnart() { if (!rq) rq = requestAnimationFrame(tegnNu); }
+const RAM = { x: -.04, y: -.04, w: 1.08, h: 1.08 };
+function mål() {
+  const S = scene.getBoundingClientRect(), ram = aktiv === 'skaer' ? RAM : null, [a, b] = Motor.størrelse(P, ram), m = ram ? 8 : 0, k = Math.min((S.width - 2 * m) / a, (S.height - 2 * m) / b);
+  return { S, ram, w: a * k, h: b * k, x: (S.width - a * k) / 2, y: (S.height - b * k) / 2, felt: ram || Motor.felt(P) };
+}
+function tegnNu() {
+  rq = 0; if (!base || $('#red').hidden) return; const m = mål(), d = Math.min(3, devicePixelRatio || 1), z = V.z, lang = Math.max(m.w, m.h) * d * Math.min(z, 3), g = Math.min(1, 2600 / lang), w = Math.max(1, Math.round(m.w * d * Math.min(z, 3) * g)), h = Math.max(1, Math.round(m.h * d * Math.min(z, 3) * g));
+  if (z <= 1) { V.x = V.y = 0; } else { const ex = Math.max(0, (m.w * z - m.S.width) / 2 + 20), ey = Math.max(0, (m.h * z - m.S.height) / 2 + 20); V.x = kl(V.x, -ex, ex); V.y = kl(V.y, -ey, ey); }
+  gl.style.width = m.w + 'px'; gl.style.height = m.h + 'px'; placer(m); gl.classList.toggle('uskygge', !!m.ram);
+  const vis = penselTil === 'visk' ? 'streg' : penselTil; const rod = getComputedStyle(document.documentElement).getPropertyValue('--rod').trim(), c = [1, 3, 5].map(i => parseInt(rod.slice(i, i + 2), 16) / 255);
+  try { Motor.tegn(P, { w, h, ram: m.ram, før, vis: før ? '' : vis, accent: c }); } catch (e) { console.error(e); pille('Tegningen fejlede: ' + e.message, null, false, 6000); }
+  if (aktiv === 'skaer') beskVis(m); formVis(m);
+}
+function placer(m) { const cx = m.S.width / 2 + V.x, cy = m.S.height / 2 + V.y; gl.style.transform = `translate(${cx - m.w * V.z / 2}px,${cy - m.h * V.z / 2}px) scale(${V.z})`; }
+function tilRam(px, py, m = mål()) { const u = (px - m.S.left - (m.S.width / 2 + V.x - m.w * V.z / 2)) / (m.w * V.z), v = (py - m.S.top - (m.S.height / 2 + V.y - m.h * V.z / 2)) / (m.h * V.z); return [m.felt.x + u * m.felt.w, m.felt.y + v * m.felt.h]; }
+const tilKilde = (px, py, m) => Motor.tilKilde(P, ...tilRam(px, py, m));
+// kilde → skærm (søges baglæns, så den følger drejning og perspektiv)
+function tilSkærm(sx, sy, m) { let u = .5, v = .5; for (let i = 0; i < 24; i++) { const [a, b] = Motor.tilKilde(P, u, v), e = 1e-3, [a1, b1] = Motor.tilKilde(P, u + e, v), [a2, b2] = Motor.tilKilde(P, u, v + e), j11 = (a1 - a) / e, j21 = (b1 - b) / e, j12 = (a2 - a) / e, j22 = (b2 - b) / e, dt = j11 * j22 - j12 * j21, fx = sx - a, fy = sy - b; u += (j22 * fx - j12 * fy) / dt; v += (-j21 * fx + j11 * fy) / dt; } const U = (u - m.felt.x) / m.felt.w, Vv = (v - m.felt.y) / m.felt.h; return [m.S.width / 2 + V.x + (U - .5) * m.w * V.z, m.S.height / 2 + V.y + (Vv - .5) * m.h * V.z]; }
+
+/* ---------- historik ---------- */
+function gemTrin() { const s = JSON.stringify(P); if (hi >= 0 && hist[hi] === s) return; hist.length = hi + 1; hist.push(s); if (hist.length > 80) hist.shift(); hi = hist.length - 1; knapper(); gemSnart(); }
+async function gåTil(n) { if (n < 0 || n >= hist.length) return; hi = n; const g = P; P = Object.assign(kopi(Motor.NUL), JSON.parse(hist[n])); lapTil(g.visk, P.visk); maskInd(); knapper(); bygPanel(); await hentBehov(); tegnSnart(); gemSnart(); }
+function maskInd() { for (const n of ['himmel', 'motiv']) { const a = masker[n][P.mv[n]]; if (a && Motor.M[n] !== a) Motor.maske(n, a, ai.w, ai.h); } }
+function lapTil(fra, til) { if (fra === til) return; const x = base.getContext('2d'); while (fra < til) { const l = lapper[fra++]; x.drawImage(l.efter, l.x, l.y); } while (fra > til) { const l = lapper[--fra]; x.drawImage(l.foer, l.x, l.y); } Motor.ændret(); }
+function knapper() { $('#fort').disabled = hi <= 0; $('#gent').disabled = hi >= hist.length - 1; }
+
+/* ---------- skydere ---------- */
+function skyder(k, o = {}) {
+  const [t, a = -100, b = 100] = SK[k] || o.sk, d = o.std ?? (SK[k] ? std(k) : 0), hent = o.hent || (() => P[k]), sæt = o.saet || (v => { P[k] = v; });
+  const ud = el('output'), fyld = el('i'), greb = el('b'), bane = el('div', {}, fyld, greb), r = el('div', { class: 'sk' + (o.bane ? ' farve' : ''), role: 'slider', tabindex: 0, 'aria-label': t, 'aria-valuemin': a, 'aria-valuemax': b, 'data-k': k }, el('span', {}, t), ud, bane);
+  if (o.bane) r.style.setProperty('--bane', o.bane); const pc = v => (v - a) / (b - a) * 100; r.style.setProperty('--nul', pc(d) + '%');
+  const vis = () => { const v = hent(), q = pc(v), z = pc(a < 0 ? 0 : a === 0 && !d ? 0 : d); ud.textContent = k === 'vinkel' ? v.toFixed(1).replace('.', ',') + '°' : (a < 0 && v > 0 ? '+' : '') + Math.round(v); greb.style.left = q + '%'; fyld.style.left = Math.min(q, z) + '%'; fyld.style.width = Math.abs(q - z) + '%'; r.classList.toggle('aendret', Math.abs(v - d) > .01); r.setAttribute('aria-valuenow', v); };
+  const sætV = async (v, slut) => { v = kl(k === 'vinkel' ? Math.round(v * 10) / 10 : Math.round(v), a, b); if (v !== hent()) { sæt(v); vis(); if (o.ved) o.ved(); tegnSnart(); if (o.behov !== false && behov().some(n => !ai[n])) hentBehov().then(tegnSnart); } if (slut) { gemTrin(); mærk(); } };
+  let g = null, sidst = 0;
+  r.addEventListener('pointerdown', e => { if (e.button) return; const B = bane.getBoundingClientRect(); g = { x: e.clientX, y: e.clientY, v: hent(), w: B.width, l: B.left, i: false, id: e.pointerId, mus: e.pointerType === 'mouse' }; if (g.mus && e.clientY > B.top) { g.v = a + kl((e.clientX - B.left) / B.width, 0, 1) * (b - a); g.i = true; r.setPointerCapture(e.pointerId); sætV(g.v); } });
+  r.addEventListener('pointermove', e => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.i) { if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } if (Math.abs(dx) < 4) return; g.i = true; g.x = e.clientX; try { r.setPointerCapture(e.pointerId); } catch { } return; } let v = g.v + (e.clientX - g.x) / g.w * (b - a); if (Math.abs(v - d) < (b - a) * .012) v = d; sætV(v); });
+  const slip = e => { if (!g) return; if (g.i) sætV(hent(), true); else if (e.type === 'pointerup') { const n = Date.now(); if (n - sidst < 350) { sætV(d, true); sidst = 0; } else sidst = n; } g = null; };
+  r.addEventListener('pointerup', slip); r.addEventListener('pointercancel', slip); r.addEventListener('dblclick', () => sætV(d, true));
+  r.addEventListener('keydown', e => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (s) { e.preventDefault(); sætV(hent() + s * (e.shiftKey ? 10 : 1) * (k === 'vinkel' ? .1 : 1), true); } }); r.vis = vis; vis(); return r;
+}
+const chip = (t, til, ved, ikon) => el('button', { class: 'chip' + (til ? ' til' : ''), onclick: ved, html: ikon ? ik(ikon, 20) + (t ? `<span>${t}</span>` : '') : '', 'aria-pressed': !!til }, ikon ? '' : t);
+function brugt(ks) { return ks.some(k => k === 'mix' ? P.mix && P.mix.some(m => m.some(x => x)) : k === 'kurve' ? !!P.kurve : k === 'form' ? P.form.some(f => f.k) : k === 'graense' || k === 'vigS' || k === 'kornS' ? false : P[k] !== Motor.NUL[k]); }
+function mærk() { document.querySelectorAll('#under button[data-d]').forEach(b => { const d = DELE[aktiv].find(x => x[0] === b.dataset.d); b.classList.toggle('brugt', brugt(d[2])); }); }
+
+/* ---------- panelet ---------- */
+function visFane(n) { aktiv = n; V = { z: 1, x: 0, y: 0 }; penselTil = n === 'visk' ? 'visk' : null; bygPanel(); $('#besk').hidden = n !== 'skaer'; if (n === 'visk') nyStreg(); tegnSnart(); document.querySelectorAll('#faner button').forEach(b => { const t = b.dataset.f === n; b.classList.toggle('til', t); b.setAttribute('aria-current', t); }); }
+function bygPanel() {
+  const u = $('#under'), i = $('#ind'), ru = u.scrollLeft; u.replaceChildren(); i.replaceChildren(); i.scrollTop = 0; $('#form').hidden = true;
+  if (DELE[aktiv]) {
+    for (const [d, t] of DELE[aktiv]) u.append(el('button', { 'data-d': d, class: d === del[aktiv] ? 'til' : '', onclick: e => { del[aktiv] = d; bygPanel(); e.target.scrollIntoView({ inline: 'center', block: 'nearest' }); tegnSnart(); } }, t)); mærk(); u.scrollLeft = ru; $(`#under [data-d="${del[aktiv]}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const d = DELE[aktiv].find(x => x[0] === del[aktiv]);
+    if (aktiv === 'folk' && d[0] !== 'form') kræv('ansigter');
+    if (d[0] === 'mix') return mixPanel(i); if (d[0] === 'kurve') return kurvePanel(i); if (d[0] === 'form') return formPanel(i);
+    if (d[0] === 'loft') i.append(el('p', { class: 'tekst' }, 'Appen ser på billedet og retter lys, kontrast og farver. Træk til det ser rigtigt ud.'));
+    if (d[0] === 'sh') i.append(el('div', { class: 'ræk', style: 'padding:2px 16px 4px' }, chip('Farver', !P.sh, () => { P.sh = 0; gemTrin(); bygPanel(); tegnSnart(); }), chip('Sort-hvid', P.sh, () => { P.sh = 1; gemTrin(); bygPanel(); tegnSnart(); })));
+    for (const k of d[2]) if (k !== 'sh') i.append(skyder(k, d[0] === 'sh' ? { ved: () => { P.sh = 1; } } : {}));
+    if (d[0] === 'loft') i.append(el('div', { class: 'ræk', style: 'padding:8px 16px' }, el('button', { class: 'knap', onclick: () => { del.juster = 'lys'; bygPanel(); } }, 'Finjustér selv')));
+    return;
+  }
+  ({ stem: stemPanel, himmel: himmelPanel, slor: slorPanel, visk: viskPanel, skaer: skaerPanel })[aktiv](u, i);
+}
+function mixPanel(i) {
+  const f = el('div', { class: 'rul farver', style: 'padding-top:4px;padding-bottom:4px' }); MIXF.forEach(([t, h], n) => f.append(el('button', { class: n === mixNr ? 'til' : '', style: `background:hsl(${h} 78% 52%)`, 'aria-label': t, onclick: () => { mixNr = n; bygPanel(); } }))); i.append(f);
+  const m = (j, v) => { if (!P.mix) P.mix = MIXF.map(() => [0, 0, 0]); P.mix[mixNr][j] = v; }, h = MIXF[mixNr][1];
+  [['Farvetone', `linear-gradient(90deg,hsl(${h - 32} 70% 52%),hsl(${h} 70% 52%),hsl(${h + 32} 70% 52%))`], ['Styrke', `linear-gradient(90deg,hsl(${h} 0% 55%),hsl(${h} 85% 52%))`], ['Lys', `linear-gradient(90deg,hsl(${h} 60% 18%),hsl(${h} 70% 50%),hsl(${h} 80% 84%))`]].forEach(([t, b], j) => i.append(skyder('mix' + j, { sk: [t, -100, 100], bane: b, hent: () => P.mix ? P.mix[mixNr][j] : 0, saet: v => m(j, v) })));
+}
+function kurvePanel(i) {
+  const r = el('div', { class: 'ræk', style: 'padding:0 16px 6px' }); [['m', 'Lys'], ['r', 'Rød'], ['g', 'Grøn'], ['b', 'Blå']].forEach(([k, t]) => r.append(chip(t, k === kurveK, () => { kurveK = k; bygPanel(); }))); r.append(el('button', { class: 'chip', style: 'margin-left:auto', onclick: () => { P.kurve = null; gemTrin(); bygPanel(); tegnSnart(); } }, 'Nulstil'));
+  const c = el('canvas', { id: 'kurve' }); i.append(r, c);
+  const pk = () => (P.kurve && P.kurve[kurveK]) || [[0, 0], [1, 1]], d = Math.min(3, devicePixelRatio || 1), cs = getComputedStyle(document.documentElement), col = { m: cs.getPropertyValue('--ink'), r: '#e0402c', g: '#2f9a4a', b: '#3a72e0' }[kurveK];
+  const hs = new Float32Array(64), D = data(200).data; for (let j = 0; j < D.length; j += 4) { const v = kurveK === 'm' ? .3 * D[j] + .59 * D[j + 1] + .11 * D[j + 2] : D[j + { r: 0, g: 1, b: 2 }[kurveK]]; hs[Math.min(63, v >> 2)]++; } const mx = Math.max(...hs.slice(1, 63), 1);
+  const tegnK = () => { const B = c.getBoundingClientRect(); if (!B.width) return; c.width = B.width * d; c.height = B.height * d; const x = c.getContext('2d'); x.scale(d, d); const w = B.width, h = B.height, q = 10, X = v => q + v * (w - 2 * q), Y = v => h - q - v * (h - 2 * q); x.fillStyle = cs.getPropertyValue('--streg'); hs.forEach((v, j) => { const t = Math.min(1, v / mx) * (h - 2 * q); x.fillRect(X(j / 64), h - q - t, (w - 2 * q) / 64 + .6, t); }); x.strokeStyle = cs.getPropertyValue('--svag'); x.globalAlpha = .35; x.beginPath(); x.moveTo(X(0), Y(0)); x.lineTo(X(1), Y(1)); x.stroke(); x.globalAlpha = 1; const l = Motor.lin(pk()); x.strokeStyle = col; x.lineWidth = 2.2; x.beginPath(); for (let j = 0; j < 256; j++) x[j ? 'lineTo' : 'moveTo'](X(j / 255), Y(l[j])); x.stroke(); for (const p of pk()) { x.beginPath(); x.arc(X(p[0]), Y(p[1]), 6, 0, 7); x.fillStyle = col; x.fill(); x.lineWidth = 2; x.strokeStyle = cs.getPropertyValue('--panel'); x.stroke(); } };
+  let n = -1; const pos = e => { const B = c.getBoundingClientRect(); return [(e.clientX - B.left - 10) / (B.width - 20), 1 - (e.clientY - B.top - 10) / (B.height - 20), B]; };
+  c.addEventListener('pointerdown', e => { const [x, y, B] = pos(e); if (!P.kurve) P.kurve = {}; if (!P.kurve[kurveK]) P.kurve[kurveK] = [[0, 0], [1, 1]]; const p = P.kurve[kurveK]; n = -1; let bd = 26; p.forEach((q, j) => { const dd = Math.hypot((q[0] - x) * B.width, (q[1] - y) * B.height); if (dd < bd) { bd = dd; n = j; } }); if (n < 0 && p.length < 10) { n = p.findIndex(q => q[0] > x); if (n < 0) n = p.length; p.splice(n, 0, [kl(x, 0, 1), kl(y, 0, 1)]); } c.setPointerCapture(e.pointerId); tegnK(); tegnSnart(); });
+  c.addEventListener('pointermove', e => { if (n < 0) return; const [x, y] = pos(e), p = P.kurve[kurveK]; if (n > 0 && n < p.length - 1 && (y < -.22 || y > 1.22)) { p.splice(n, 1); n = -1; } else { const a = n ? p[n - 1][0] + .02 : 0, b = n < p.length - 1 ? p[n + 1][0] - .02 : 1; p[n] = [kl(x, a, b), kl(y, 0, 1)]; } tegnK(); tegnSnart(); });
+  const slip = () => { n = -1; gemTrin(); mærk(); }; c.addEventListener('pointerup', slip); c.addEventListener('pointercancel', slip); requestAnimationFrame(tegnK);
+}
+function formPanel(i) {
+  if (!P.form.length) { i.append(el('p', { class: 'tekst' }, 'Læg en cirkel over det, der skal være smallere eller bredere, fx en talje eller en arm.'), el('div', { style: 'padding:0 16px' }, el('button', { class: 'knap', onclick: () => { P.form.push({ x: .5, y: .5, r: .16, k: 0 }); formNr = 0; bygPanel(); tegnSnart(); } }, 'Tilføj cirkel'))); return; }
+  formNr = Math.min(formNr, P.form.length - 1); const f = () => P.form[formNr];
+  i.append(skyder('fk', { sk: ['Bredere – smallere', -100, 100], hent: () => f().k, saet: v => { f().k = v; } }), skyder('fr', { sk: ['Cirklens størrelse', 4, 50], std: 16, hent: () => f().r * 100, saet: v => { f().r = v / 100; } }));
+  i.append(el('div', { class: 'ræk', style: 'padding:8px 16px' }, P.form.length < 8 ? el('button', { class: 'knap', onclick: () => { P.form.push({ x: .5, y: .5, r: .16, k: 0 }); formNr = P.form.length - 1; bygPanel(); tegnSnart(); } }, 'Ny cirkel') : null, P.form.length > 1 ? el('button', { class: 'knap', onclick: () => { formNr = (formNr + 1) % P.form.length; bygPanel(); tegnSnart(); } }, `Næste (${formNr + 1} af ${P.form.length})`) : null, el('button', { class: 'knap', onclick: () => { P.form.splice(formNr, 1); gemTrin(); bygPanel(); tegnSnart(); } }, 'Slet')));
+}
+function formVis(m) { const e = $('#form'), on = aktiv === 'folk' && del.folk === 'form' && P.form.length && !før; e.hidden = !on; if (!on) return; const f = P.form[Math.min(formNr, P.form.length - 1)], [x, y] = tilSkærm(f.x, f.y, m), [, y2] = tilSkærm(f.x, f.y + .01, m), [x2] = tilSkærm(f.x + .01, f.y, m); const H = Math.hypot(y2 - y, tilSkærm(f.x, f.y + .01, m)[0] - x) * 100, B = H * 1; e.style.left = x + 'px'; e.style.top = y + 'px'; const R = f.r * H; e.style.width = 2 * R + 'px'; e.style.height = 2.7 * R + 'px'; void x2; void B; }
+{ const e = $('#form'); let g = null; e.addEventListener('pointerdown', q => { g = P.form[formNr]; e.setPointerCapture(q.pointerId); q.stopPropagation(); }); e.addEventListener('pointermove', q => { if (!g) return; const [x, y] = tilKilde(q.clientX, q.clientY); g.x = kl(x, 0, 1); g.y = kl(y, 0, 1); tegnSnart(); }); const s = () => { if (g) gemTrin(); g = null; }; e.addEventListener('pointerup', s); e.addEventListener('pointercancel', s); }
+
+let brik = null; function stemPanel(u, i) {
+  STEMNINGER.grupper.forEach((g, n) => u.append(chip(g.navn, n === stemG, () => { stemG = n; bygPanel(); })));
+  if (!brik || brik.nr !== billedNr) { const c = document.createElement('canvas'); c.width = c.height = 148; const s = Math.min(base.width, base.height); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(Motor.skaleret(base, 600), 0, 0); const t = Motor.skaleret(base, 400), q = Math.min(t.width, t.height); x.drawImage(t, (t.width - q) / 2, (t.height - q) / 2, q, q, 0, 0, 148, 148); void s; brik = { nr: billedNr, d: x.getImageData(0, 0, 148, 148) }; }
+  const r = el('div', { class: 'rul stribe', style: 'padding-top:4px;gap:8px' }), vælg = id => { P.stem = id; if (id) Motor.lut(id, STEMNINGER.id[id].fn); gemTrin(); bygPanel(); tegnSnart(); };
+  r.append(el('button', { class: 'brik' + (P.stem ? '' : ' til'), onclick: () => vælg('') }, el('span', { class: 'tomt', html: ik('ingen', 26) }), 'Ingen'));
+  for (const id of STEMNINGER.grupper[stemG].ids) { const c = el('canvas', { width: 148, height: 148 }), S = STEMNINGER.id[id], d = new ImageData(new Uint8ClampedArray(brik.d.data), 148, 148), a = d.data; for (let k = 0; k < a.length; k += 4) { const q = S.fn(a[k] / 255, a[k + 1] / 255, a[k + 2] / 255); a[k] = q[0] * 255; a[k + 1] = q[1] * 255; a[k + 2] = q[2] * 255; } c.getContext('2d').putImageData(d, 0, 0); r.append(el('button', { class: 'brik' + (P.stem === id ? ' til' : ''), onclick: () => vælg(id) }, c, S.navn)); }
+  const gl_ = $('#ind .stribe')?.scrollLeft; i.append(r); if (P.stem) i.append(skyder('stemS')); r.querySelector('.til')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); void gl_;
+}
+async function himmelInd(id) {
+  if (Motor.himmelId === id) return; const b = new Image(); b.src = egen[id] || `himmel/${id}.jpg`; try { await b.decode(); Motor.sætHimmel(id, b); tegnSnart(); } catch { pille('Himlen kunne ikke hentes', null, false, 3000); }
+}
+function himmelPanel(u, i) {
+  if (penselTil === 'himmel') return maskPanel(u, i, 'himmel');
+  u.append(el('span', { style: 'font-weight:600;line-height:36px' }, 'Vælg en ny himmel'));
+  const r = el('div', { class: 'rul stribe', style: 'gap:8px;padding-bottom:6px' }), vælg = async id => { P.himmel = id; gemTrin(); bygPanel(); if (id) await hentBehov(); tegnSnart(); };
+  r.append(el('button', { class: 'brik himmel' + (P.himmel ? '' : ' til'), onclick: () => vælg('') }, el('span', { class: 'tomt', html: ik('ingen', 26) }), 'Original'));
+  for (const [id, t] of [...Object.keys(egen).map(k => [k, 'Din egen']), ...HIMLE]) r.append(el('button', { class: 'brik himmel' + (P.himmel === id ? ' til' : ''), onclick: () => vælg(id) }, el('img', { src: egen[id] || `himmel/${id}-s.jpg`, alt: '' }), t));
+  r.append(el('button', { class: 'brik himmel', onclick: () => $('#himfil').click() }, el('span', { class: 'tomt', html: ik('plus', 26) }), 'Brug eget foto')); i.append(r);
+  if (P.himmel) { i.append(el('div', { class: 'ræk', style: 'padding:2px 16px 4px' }, chip('Spejlvend', P.hSpejl, () => { P.hSpejl = P.hSpejl ? 0 : 1; gemTrin(); bygPanel(); tegnSnart(); }, 'spejl'), chip('Ret masken', false, async () => { await kræv('himmel'); penselTil = 'himmel'; bygPanel(); tegnSnart(); }, 'visk'))); for (const k of ['hLys', 'hStop', 'hH', 'hS', 'hX', 'hDis', 'hEv', 'hTemp', 'hSlor']) i.append(skyder(k)); }
+  requestAnimationFrame(() => r.querySelector('.til')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
+}
+function maskPanel(u, i, n) {
+  u.append(chip('Mal til', penLæg, () => { penLæg = 1; bygPanel(); }), chip('Visk væk', !penLæg, () => { penLæg = 0; bygPanel(); }), el('button', { class: 'chip til', style: 'margin-left:auto;background:var(--rod);color:var(--paa)', onclick: () => { penselTil = null; bygPanel(); tegnSnart(); } }, 'Færdig'));
+  i.append(skyder('pens', penStr()), el('p', { class: 'tekst' }, n === 'himmel' ? 'Det røde bliver til ny himmel. Mal med én finger, og zoom med to.' : 'Det røde holdes skarpt. Mal med én finger, og zoom med to.'));
+}
+const penStr = () => ({ sk: ['Pensel', 8, 120], std: 34, hent: () => penS, saet: v => { penS = v; visPen(); }, behov: false });
+function visPen() { const p = $('#pen'), S = scene.getBoundingClientRect(); p.hidden = false; p.style.cssText = `left:${S.width / 2}px;top:${S.height / 2}px;width:${penS}px;height:${penS}px`; clearTimeout(visPen.t); visPen.t = setTimeout(() => p.hidden = true, 700); }
+function slorPanel(u, i) {
+  if (penselTil === 'motiv') return maskPanel(u, i, 'motiv');
+  const k = t => () => { P.slorKilde = t; if (!P.slor) P.slor = 45; gemTrin(); bygPanel(); hentBehov().then(tegnSnart); };
+  u.append(chip('Bag motivet', P.slorKilde === 'motiv', k('motiv')), chip('Efter afstand', P.slorKilde === 'dybde', k('dybde')));
+  if (P.slorKilde === 'motiv') u.append(chip('Ret masken', false, async () => { await kræv('dybde'); await kræv('motiv'); penselTil = 'motiv'; bygPanel(); tegnSnart(); }, 'visk'));
+  i.append(skyder('slor')); if (P.slorKilde === 'dybde') { i.append(el('p', { class: 'tekst' }, 'Tryk på billedet dér, hvor det skal være skarpt.'), skyder('slorF'), skyder('slorD')); } i.append(skyder('slorLys'));
+  const r = el('div', { class: 'ræk', style: 'padding:6px 16px' }, el('span', { style: 'font-weight:500;margin-right:auto' }, 'Pletternes form')); ['Runde', 'Sekskant', 'Femkant'].forEach((t, n) => r.append(chip(t, P.slorForm === n, () => { P.slorForm = n; gemTrin(); bygPanel(); tegnSnart(); }))); i.append(r);
+}
+function viskPanel(u, i) {
+  const n = stregM && stregM.brugt; u.append(el('span', { style: 'font-weight:600;line-height:36px' }, n ? 'Klar til at fjerne det røde' : 'Mal hen over det, der skal væk'));
+  i.append(skyder('pens', penStr()), el('div', { class: 'ræk', style: 'padding:10px 16px' }, el('button', { class: 'knap stor', id: 'fjern', style: 'flex:1', disabled: !n || null, onclick: fjern }, 'Fjern'), el('button', { class: 'knap', style: 'min-height:50px', disabled: !n || null, onclick: () => { nyStreg(); bygPanel(); tegnSnart(); } }, 'Ryd')));
+  i.append(el('p', { class: 'tekst' }, 'Tag gerne skyggen med. Store ting går bedst lidt ad gangen.'));
+}
+function skaerPanel(u, i) {
+  const F = [['fri', 'Fri'], ['org', 'Original'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['2:3', '2:3'], ['9:16', '9:16'], ['5:4', '5:4'], ['4:3', '4:3'], ['3:2', '3:2'], ['16:9', '16:9']];
+  for (const [f, t] of F) u.append(chip(t, P.fmt === f, () => { P.fmt = f; if (f !== 'fri') { const a = asp(f), [w, h] = Motor.ramme(P), r = a * h / w; P.rect = r > 1 ? { x: 0, y: (1 - 1 / r) / 2, w: 1, h: 1 / r } : { x: (1 - r) / 2, y: 0, w: r, h: 1 }; } gemTrin(); bygPanel(); tegnSnart(); }));
+  i.append(el('div', { class: 'ræk', style: 'padding:0 16px 4px' }, chip('Drej', false, drej90, 'drej'), chip('Spejl', P.fh, () => { P.fh ^= 1; P.vinkel = -P.vinkel; P.ph = -P.ph; if (P.rect) P.rect.x = 1 - P.rect.x - P.rect.w; gemTrin(); bygPanel(); tegnSnart(); }, 'spejl'), chip('Vend', P.fv, () => { P.fv ^= 1; P.vinkel = -P.vinkel; P.pv = -P.pv; if (P.rect) P.rect.y = 1 - P.rect.y - P.rect.h; gemTrin(); bygPanel(); tegnSnart(); }, 'spejlv'), el('button', { class: 'chip', style: 'margin-left:auto', onclick: () => { Object.assign(P, { rot: 0, fh: 0, fv: 0, vinkel: 0, pv: 0, ph: 0, rect: null, fmt: 'fri' }); gemTrin(); bygPanel(); tegnSnart(); } }, 'Nulstil')));
+  for (const k of ['vinkel', 'pv', 'ph']) i.append(skyder(k));
+}
+const asp = f => f === 'org' ? Motor.ramme(P)[0] / Motor.ramme(P)[1] : f.split(':').reduce((a, b) => a / b);
+function drej90() { const r = P.rect; if (r) P.rect = { x: 1 - r.y - r.h, y: r.x, w: r.h, h: r.w }; P.rot = (P.rot + 1) % 4; [P.fh, P.fv] = [P.fv, P.fh]; [P.pv, P.ph] = [P.ph, -P.pv]; if (P.fmt.includes(':')) P.fmt = P.fmt.split(':').reverse().join(':'); gemTrin(); bygPanel(); tegnSnart(); }
+
+/* ---------- beskæring på billedet ---------- */
+const HJ = [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.5, 1], [0, .5], [1, .5]];
+{ const b = $('#besk'); HJ.forEach(([x, y], n) => b.append(el('b', { 'data-n': n, class: n < 4 ? '' : n < 6 ? 'k' : 'k l', style: `left:${x * 100}%;top:${y * 100}%` }))); let g = null;
+  b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); const m = mål(); g = { n: e.target.dataset.n, r: Motor.felt(P), x: e.clientX, y: e.clientY, sx: RAM.w / m.w, sy: RAM.h / m.h, sidste: null }; g.sidste = g.r; });
+  b.addEventListener('pointermove', e => {
+    if (!g) return; const dx = (e.clientX - g.x) * g.sx, dy = (e.clientY - g.y) * g.sy, prøv = (ax, ay) => {
+      let { x, y, w, h } = g.r; if (g.n === undefined) { x += ax; y += ay; } else { const [hx, hy] = HJ[g.n]; let x2 = x + w, y2 = y + h; if (hx === 0) x = Math.min(x + ax, x2 - .06); if (hx === 1) x2 = Math.max(x2 + ax, x + .06); if (hy === 0) y = Math.min(y + ay, y2 - .06); if (hy === 1) y2 = Math.max(y2 + ay, y + .06); w = x2 - x; h = y2 - y;
+        if (P.fmt !== 'fri') { const [W0, H0] = Motor.ramme(P), k = asp(P.fmt) * H0 / W0; if (hx === .5) { const nw = h * k; x += (w - nw) / 2; w = nw; } else if (hy === .5) { const nh = w / k; y += (h - nh) / 2; h = nh; } else { const nh = w / k; if (hy === 0) y = y + h - nh; h = nh; } } }
+      const r = { x, y, w, h }; if (g.n === undefined) { r.x = P.vinkel || P.pv || P.ph ? r.x : kl(r.x, 0, 1 - w); r.y = P.vinkel || P.pv || P.ph ? r.y : kl(r.y, 0, 1 - h); } return Motor.indenfor(P, r) ? r : null; };
+    let r = prøv(dx, dy); for (let k = .9; !r && k > 0; k -= .1) r = prøv(dx * k, dy * k); const l = r && (prøv(dx, dy) || prøv(dx, 0) || prøv(0, dy) || r); if (l) { P.rect = g.sidste = l; tegnSnart(); }
+  });
+  const s = () => { if (g) gemTrin(); g = null; }; b.addEventListener('pointerup', s); b.addEventListener('pointercancel', s); }
+function beskVis(m) { const b = $('#besk'), r = Motor.felt(P), x = (m.S.width - m.w) / 2, y = (m.S.height - m.h) / 2; b.hidden = false; b.style.left = x + (r.x - RAM.x) / RAM.w * m.w + 'px'; b.style.top = y + (r.y - RAM.y) / RAM.h * m.h + 'px'; b.style.width = r.w / RAM.w * m.w + 'px'; b.style.height = r.h / RAM.h * m.h + 'px'; }
+
+/* ---------- pensel ---------- */
+function nyStreg() { const k = Math.min(1, 1536 / Math.max(base.width, base.height)); stregM = { w: Math.round(base.width * k), h: Math.round(base.height * k), brugt: false }; stregM.a = new Uint8Array(stregM.w * stregM.h); Motor.overlæg(stregM.a, stregM.w, stregM.h); }
+let malQ = 0; function mal(a, b, m) { // a,b i kildekoordinater
+  const visk = penselTil === 'visk', w = visk ? stregM.w : ai.w, h = visk ? stregM.h : ai.h, A = visk ? stregM.a : masker[penselTil][P.mv[penselTil]], [FW] = Motor.ramme(P), sk = m.felt.w * FW / (m.w * V.z), R = Math.max(1, penS / 2 * sk * (w / base.width)), x0 = a[0] * w, y0 = a[1] * h, x1 = b[0] * w, y1 = b[1] * h, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (R * .3))), blød = visk ? 1.2 : Math.max(1.5, R * .35);
+  for (let i = 0; i <= n; i++) { const cx = x0 + (x1 - x0) * i / n, cy = y0 + (y1 - y0) * i / n; for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(h - 1, cy + R); y++) for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(w - 1, cx + R); x++) { const d = Math.hypot(x + .5 - cx, y + .5 - cy); if (d > R) continue; const v = kl((R - d) / blød, 0, 1) * 255, j = y * w + x; A[j] = visk || penLæg ? Math.max(A[j], v) : Math.min(A[j], 255 - v); } }
+  if (!malQ) malQ = requestAnimationFrame(() => { malQ = 0; if (visk) Motor.overlæg(stregM.a, stregM.w, stregM.h); else Motor.maske(penselTil, A, w, h); tegnSnart(); });
+}
+function pletter(s) { // sammenhængende røde pletter, hver med sin ramme; pletter tæt på hinanden slås sammen
+  const g = 4, W = Math.ceil(s.w / g), H = Math.ceil(s.h / g), c = new Uint8Array(W * H), ud = []; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.a[y * s.w + x] > 60) c[(y / g | 0) * W + (x / g | 0)] = 1;
+  for (let i = 0; i < c.length; i++) if (c[i] === 1) { const k = [i], b = [1e9, 1e9, -1, -1]; c[i] = 2; while (k.length) { const j = k.pop(), x = j % W, y = j / W | 0; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); for (let e = -1; e < 2; e++) for (let f = -1; f < 2; f++) { const X = x + f, Y = y + e; if (X >= 0 && Y >= 0 && X < W && Y < H && c[Y * W + X] === 1) { c[Y * W + X] = 2; k.push(Y * W + X); } } } ud.push([b[0] * g, b[1] * g, Math.min(s.w - 1, b[2] * g + g - 1), Math.min(s.h - 1, b[3] * g + g - 1)]); }
+  for (let i = 0; i < ud.length; i++) for (let j = i + 1; j < ud.length; j++) { const a = ud[i], b = ud[j], m = 24; if (a[0] - m < b[2] && b[0] - m < a[2] && a[1] - m < b[3] && b[1] - m < a[3]) { ud[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; ud.splice(j, 1); i = -1; break; } } return ud;
+}
+async function fjern() {
+  const s = stregM; if (!s || !s.brugt || fjern.i) return; fjern.i = true; $('#fjern').disabled = true; pille('Fylder hullet ud', 0); const nr = billedNr; let antal = 0;
+  try {
+    lapper.length = P.visk;
+    for (const [x0, y0, x1, y1] of pletter(s)) {
+      let n = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (s.a[y * s.w + x] > 60) n++; if (!n) continue;
+      const k = base.width / s.w, bw = (x1 - x0 + 1) * k, bh = (y1 - y0 + 1) * k, mg = Math.max(70 * k, Math.max(bw, bh) * .85), X = Math.max(0, Math.floor(x0 * k - mg)), Y = Math.max(0, Math.floor(y0 * k - mg)), X2 = Math.min(base.width, Math.ceil((x1 + 1) * k + mg)), Y2 = Math.min(base.height, Math.ceil((y1 + 1) * k + mg)), w = X2 - X, h = Y2 - Y;
+      const g = Math.min(1, 1500 / Math.max(w, h), Math.sqrt(260000 / (n * k * k))), w2 = Math.max(16, Math.round(w * g)), h2 = Math.max(16, Math.round(h * g)), c = el('canvas', { width: w2, height: h2 }), cx = c.getContext('2d', { willReadFrequently: true }); cx.imageSmoothingQuality = 'high'; cx.drawImage(base, X, Y, w, h, 0, 0, w2, h2);
+      const im = cx.getImageData(0, 0, w2, h2), mk = new Uint8Array(w2 * h2), r = Math.max(1, Math.round(2.5 * k * g));
+      for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { const sx = ((x + .5) / g + X) / k, sy = ((y + .5) / g + Y) / k; if (s.a[Math.min(s.h - 1, sy | 0) * s.w + Math.min(s.w - 1, sx | 0)] > 60) for (let e = -r; e <= r; e++) { const yy = y + e; if (yy < 0 || yy >= h2) continue; for (let f = -r; f <= r; f++) { const xx = x + f; if (xx >= 0 && xx < w2 && e * e + f * f <= r * r) mk[yy * w2 + xx] = 1; } } }
+      const sv = await spørg({ op: 'visk', im, maske: mk }); if (nr !== billedNr) return; const d = new ImageData(sv.data, w2, h2);
+      for (let i = 0; i < mk.length; i++) d.data[i * 4 + 3] = mk[i] * 255; cx.putImageData(d, 0, 0);
+      const før_ = el('canvas', { width: w, height: h }), ef = el('canvas', { width: w, height: h }); før_.getContext('2d').drawImage(base, X, Y, w, h, 0, 0, w, h); const ex = ef.getContext('2d'); ex.drawImage(før_, 0, 0); ex.imageSmoothingQuality = 'high'; ex.drawImage(c, 0, 0, w, h);
+      lapper.push({ x: X, y: Y, foer: før_, efter: ef }); base.getContext('2d').drawImage(ef, X, Y); antal++;
+    }
+    P.visk += antal; Motor.ændret(); nyStreg(); gemTrin(); pille('');
+  } catch (e) { P.visk += antal; Motor.ændret(); pille('Det gik ikke: ' + e.message, null, false, 4000); } finally { fjern.i = false; if (aktiv === 'visk') bygPanel(); tegnSnart(); }
+}
+
+/* ---------- fingre på billedet ---------- */
+{ const F = new Map(); let g = null, holdt = 0, sidst = 0, st = null;
+  const midt = () => { const a = [...F.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : { x: a[0].x, y: a[0].y, d: 0 }; };
+  const zoomTil = (z, px, py) => { const S = scene.getBoundingClientRect(), cx = px - S.left - S.width / 2 - V.x, cy = py - S.top - S.height / 2 - V.y, k = z / V.z; V.x -= cx * (k - 1); V.y -= cy * (k - 1); V.z = z; };
+  scene.addEventListener('pointerdown', e => {
+    if (aktiv === 'skaer' || e.button) return; F.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { scene.setPointerCapture(e.pointerId); } catch { }
+    clearTimeout(holdt); if (F.size === 2) { if (st) { st = null; $('#pen').hidden = true; } if (før) { før = false; tegnSnart(); } g = { ...midt(), z: V.z, to: true }; return; } if (F.size > 2) return;
+    g = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, flyt: false };
+    if (penselTil) { const m = mål(); if (penselTil !== 'visk') { const a = masker[penselTil], v = a.length; a[v] = new Uint8Array(a[P.mv[penselTil]] || ai.w * ai.h); P.mv[penselTil] = v; } st = { m, p: tilKilde(e.clientX, e.clientY, m) }; mal(st.p, st.p, m); if (penselTil === 'visk') stregM.brugt = true; penVed(e); }
+    else holdt = setTimeout(() => { if (g && !g.flyt && V.z === 1) { før = g.hold = true; tegnSnart(); } }, 260);
+  });
+  const penVed = e => { const p = $('#pen'), S = scene.getBoundingClientRect(); p.hidden = false; clearTimeout(visPen.t); p.style.cssText = `left:${e.clientX - S.left}px;top:${e.clientY - S.top}px;width:${penS}px;height:${penS}px`; };
+  scene.addEventListener('pointermove', e => {
+    if (penselTil && e.pointerType === 'mouse') penVed(e); if (!F.has(e.pointerId) || !g) return; F.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (g.to && F.size >= 2) { const m = midt(); V.x += m.x - g.x; V.y += m.y - g.y; g.x = m.x; g.y = m.y; if (g.d > 10) { zoomTil(kl(V.z * m.d / g.d, 1, 8), m.x, m.y); } g.d = m.d; tegnSnart(); return; }
+    if (st) { for (const q of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).slice(-6)) { const p = tilKilde(q.clientX, q.clientY, st.m); mal(st.p, p, st.m); st.p = p; } penVed(e); return; }
+    if (g.to) return; if (!g.flyt && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 8) { g.flyt = true; clearTimeout(holdt); } if (g.flyt && V.z > 1) { V.x += e.clientX - g.x; V.y += e.clientY - g.y; tegnSnart(); } g.x = e.clientX; g.y = e.clientY;
+  });
+  const op = async e => {
+    if (!F.delete(e.pointerId)) return; clearTimeout(holdt); if (e.pointerType !== 'mouse') $('#pen').hidden = true;
+    if (st) { st = null; if (penselTil === 'visk') bygPanel(); else gemTrin(); g = null; return; } if (før && g && g.hold) { før = false; tegnSnart(); g = null; return; }
+    if (F.size) { g = g && g.to ? { ...midt(), sx: 0, sy: 0, flyt: true } : g; if (g) g.to = false; return; }
+    if (g && !g.flyt && !g.to && e.type === 'pointerup') { const n = Date.now(); if (n - sidst < 320) { sidst = 0; if (V.z > 1) V = { z: 1, x: 0, y: 0 }; else zoomTil(3, e.clientX, e.clientY); tegnSnart(); } else { sidst = n; if (aktiv === 'slor' && P.slorKilde === 'dybde') { await kræv('dybde'); const [x, y] = tilKilde(e.clientX, e.clientY), d = Motor.M.dybde; if (d && x >= 0 && y >= 0 && x < 1 && y < 1) { P.slorF = Math.round(d[(y * ai.h | 0) * ai.w + (x * ai.w | 0)] / 2.55); if (!P.slor) P.slor = 45; gemTrin(); bygPanel(); tegnSnart(); } } } }
+    g = null;
+  };
+  scene.addEventListener('pointerup', op); scene.addEventListener('pointercancel', op); scene.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !st) $('#pen').hidden = true; });
+  scene.addEventListener('wheel', e => { if (aktiv === 'skaer') return; e.preventDefault(); if (e.ctrlKey || !e.deltaX) zoomTil(kl(V.z * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022)), 1, 8), e.clientX, e.clientY); else { V.x -= e.deltaX; V.y -= e.deltaY; } tegnSnart(); }, { passive: false }); }
+
+/* ---------- åbn billede ---------- */
+async function afkod(b) {
+  const prøv = async q => { if (window.createImageBitmap) try { return await createImageBitmap(q, { imageOrientation: 'from-image' }); } catch { } const u = URL.createObjectURL(q), i = new Image(); i.src = u; try { await i.decode(); return i; } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); } };
+  try { return await prøv(b); } catch { }
+  const d = new Uint8Array(await b.arrayBuffer()), f = []; // RAW-filer har et færdigt JPEG-billede liggende indeni: find det største
+  for (let i = 0; i < d.length - 3; i++) if (d[i] === 0xFF && d[i + 1] === 0xD8 && d[i + 2] === 0xFF) f.push(i);
+  const ud = f.map((s, n) => ({ s, e: f[n + 1] || d.length })).sort((a, b) => (b.e - b.s) - (a.e - a.s)).slice(0, 6); let bedst = null;
+  for (const { s } of ud) try { const i = await prøv(new Blob([d.subarray(s)], { type: 'image/jpeg' })); if (!bedst || i.width > bedst.width) bedst = i; } catch { } if (bedst && bedst.width >= 600) return bedst; throw new Error('Filen kan ikke læses som billede');
+}
+async function hentExif(b) { // dato, sted og kamera følger med, når billedet gemmes
+  try { const d = new Uint8Array(await b.slice(0, 262144).arrayBuffer()); if (d[0] !== 0xFF || d[1] !== 0xD8) return null; let i = 2; while (i < d.length - 4 && d[i] === 0xFF) { const l = d[i + 2] << 8 | d[i + 3]; if (d[i + 1] === 0xE1 && String.fromCharCode(...d.subarray(i + 4, i + 8)) === 'Exif') { const e = d.slice(i, i + 2 + l), v = new DataView(e.buffer), t = 10, le = v.getUint16(t) === 0x4949, o = t + v.getUint32(t + 4, le), n = v.getUint16(o, le); for (let k = 0; k < n; k++) { const q = o + 2 + k * 12; if (v.getUint16(q, le) === 0x0112) v.setUint16(q + 8, 1, le); } v.setUint32(o + 2 + n * 12, 0, le); return e; } if (d[i + 1] === 0xDA) break; i += 2 + l; } } catch { } return null;
+}
+let glKlar = false; function startGl() { if (glKlar) return; Motor.init(gl); if ((navigator.deviceMemory || 8) <= 3) Motor.visStr = 1280; glKlar = true; gl.addEventListener('webglcontextlost', e => { e.preventDefault(); try { sessionStorage.fortsaet = pid || ''; } catch { } gemNu().finally(() => location.reload()); }); }
+async function åbn(b, n, projekt) {
+  try {
+    pilleStart('Åbner billedet'); const i = await afkod(b); startGl(); const k = Math.min(1, 4096 / Math.max(i.width, i.height), Math.sqrt(16.5e6 / (i.width * i.height))); base = el('canvas', { width: Math.round(i.width * k), height: Math.round(i.height * k) }); const x = base.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, base.width, base.height); x.drawImage(i, 0, 0, base.width, base.height); if (i.close) i.close();
+    billedNr++; for (const q in ai) delete ai[q]; fil = b; navn = (n || 'billede').replace(/\.[^.]+$/, ''); exif = await hentExif(b); lapper = []; masker = { himmel: [], motiv: [] }; brik = null; P = kopi(Motor.NUL); hist = []; hi = -1; før = false; V = { z: 1, x: 0, y: 0 }; Motor.sæt(base); pid = projekt ? projekt.id : Date.now();
+    if (projekt) { Object.assign(P, projekt.P); egen = projekt.egen || {}; for (const l of projekt.lapper || []) { const c = async q => { const m = await afkod(q), t = el('canvas', { width: m.width, height: m.height }); t.getContext('2d').drawImage(m, 0, 0); return t; }; lapper.push({ x: l.x, y: l.y, foer: await c(l.foer), efter: await c(l.efter) }); } const q = P.visk; P.visk = 0; lapTil(0, q); P.visk = q; } else egen = {};
+    $('#start').hidden = true; $('#red').hidden = false; pilleStart(''); visFane('juster'); hist = [JSON.stringify(P)]; hi = 0; knapper();
+    if (projekt) { const mv = projekt.masker || {}; for (const m of ['himmel', 'motiv']) if (P.mv[m]) { await kræv(m); masker[m] = mv[m] || masker[m]; } await hentBehov(); maskInd(); } tegnSnart();
+  } catch (e) { console.error(e); pilleStart('Billedet kunne ikke åbnes: ' + e.message, 5000); }
+}
+function pilleStart(t, tid) { const k = $('#vaelg'); if (!$('#start').hidden) { k.textContent = t || 'Vælg billede'; k.disabled = !!t && !tid; if (tid) setTimeout(() => { k.textContent = 'Vælg billede'; }, tid); } else pille(t, null, false, tid); if (!t) { k.textContent = 'Vælg billede'; k.disabled = false; } }
+
+/* ---------- gemte kladder på enheden ---------- */
+const DB = () => new Promise((a, b) => { const r = indexedDB.open('fotorediger', 1); r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' }); r.onsuccess = () => a(r.result); r.onerror = () => b(r.error); });
+const lager = async (m, f) => { const d = await DB(); return new Promise((a, b) => { const t = d.transaction('p', m), r = f(t.objectStore('p')); t.oncomplete = () => { a(r && r.result); d.close(); }; t.onerror = () => { b(t.error); d.close(); }; }); };
+const tilBlob = (c, t = 'image/jpeg', q = .92) => new Promise(a => c.toBlob(a, t, q));
+let gt = 0; function gemSnart() { clearTimeout(gt); gt = setTimeout(gemNu, 1400); }
+async function gemNu() {
+  clearTimeout(gt); if (!base || !fil || hist.length < 2) return; try {
+    const m = mål(), k = 320 / Math.max(m.w, m.h), t = el('canvas', { width: Math.max(1, Math.round(m.w * k)), height: Math.max(1, Math.round(m.h * k)) }); Motor.tegn(P, { w: t.width, h: t.height }); t.getContext('2d').drawImage(gl, 0, 0); tegnNu();
+    const id = pid, L = []; for (const l of lapper.slice(0, P.visk)) L.push({ x: l.x, y: l.y, foer: l.fb ||= await tilBlob(l.foer, 'image/jpeg', .95), efter: l.eb ||= await tilBlob(l.efter, 'image/jpeg', .95) });
+    const mk = {}; for (const n of ['himmel', 'motiv']) if (P.mv[n]) { mk[n] = []; mk[n][0] = masker[n][0]; mk[n][P.mv[n]] = masker[n][P.mv[n]]; }
+    await lager('readwrite', s => s.put({ id, tid: Date.now(), navn, fil, P: kopi(P), lapper: L, masker: mk, egen, lille: null, ikon: null, tn: t.toDataURL('image/jpeg', .8) })); const a = await lager('readonly', s => s.getAll()); a.sort((x, y) => y.tid - x.tid); for (const g of a.slice(12)) await lager('readwrite', s => s.delete(g.id));
+  } catch (e) { console.warn('kladde', e); }
+}
+async function visSeneste() { try { const a = (await lager('readonly', s => s.getAll())).sort((x, y) => y.tid - x.tid); $('#seneste').hidden = !a.length; $('#sliste').replaceChildren(...a.map(p => el('div', {}, el('img', { src: p.tn, alt: '' }), el('button', { class: 'aabn', 'aria-label': 'Åbn ' + p.navn, onclick: () => åbn(p.fil, p.navn, p) }), el('button', { class: 'slet', 'aria-label': 'Slet kladden', html: ik('luk', 18), onclick: () => ark('Slet kladden?', el('p', { style: 'margin:0' }, 'Redigeringen forsvinder. Dit originale foto bliver, hvor det er.'), el('button', { class: 'knap stor', onclick: async () => { await lager('readwrite', s => s.delete(p.id)); lukArk(); visSeneste(); } }, 'Slet kladden')) })))); return a; } catch { return []; } }
+
+/* ---------- gem ---------- */
+function ark(t, ...b) { lukArk(); const a = el('div', { class: 'ark', role: 'dialog', 'aria-label': t }, el('header', {}, el('h2', {}, t), el('button', { style: 'width:44px;height:44px;display:grid;place-items:center', 'aria-label': 'Luk', html: ik('luk'), onclick: lukArk })), ...b); $('#arkplads').append(el('div', { class: 'arkbag', onclick: e => { if (e.target.classList.contains('arkbag')) lukArk(); } }, a)); return a; }
+function lukArk() { $('#arkplads').replaceChildren(); }
+let gemStr = 4096, gemUrl = null; async function gemArk() {
+  const plads = el('div', { style: 'min-height:180px;display:grid;place-items:center' }, el('span', {}, 'Gør billedet klar …')), info = el('p', { style: 'margin:0;color:var(--svag)' }), fk = el('button', { class: 'knap stor', disabled: true }, 'Gem i Fotos'), hk = el('button', { class: 'knap', disabled: true }, 'Hent som fil'), str = el('div', { class: 'ræk' }); let blob = null, nr = 0; const fnavn = navn + '-redigeret.jpg';
+  const kanDele = f => { try { return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch { return false; } };
+  const lav = async () => { const n = ++nr; fk.disabled = hk.disabled = true; str.replaceChildren(...[[4096, 'Fuld størrelse'], [2560, 'Mellem'], [1600, 'Lille']].map(([v, t]) => chip(t, gemStr === v, () => { gemStr = v; lav(); }))); await new Promise(r => setTimeout(r, 60)); try { await hentBehov(); const c = Motor.eksporter(P, gemStr); let b = await tilBlob(c, 'image/jpeg', .93); if (exif) b = new Blob([new Uint8Array([0xFF, 0xD8]), exif, b.slice(2)], { type: 'image/jpeg' }); if (n !== nr) return; blob = new File([b], fnavn, { type: 'image/jpeg' }); if (gemUrl) URL.revokeObjectURL(gemUrl); gemUrl = URL.createObjectURL(blob); plads.replaceChildren(el('img', { src: gemUrl, alt: 'Det færdige billede' })); info.textContent = `${c.width} × ${c.height} punkter, ${(b.size / 1048576).toFixed(1).replace('.', ',')} MB`; const d = kanDele(blob); fk.hidden = !d; fk.disabled = hk.disabled = false; if (!d) hk.className = 'knap stor'; } catch (e) { console.error(e); plads.replaceChildren(el('span', {}, 'Det lykkedes ikke: ' + e.message)); } tegnSnart(); };
+  fk.onclick = async () => { try { await navigator.share({ files: [blob] }); } catch (e) { if (e.name !== 'AbortError') info.textContent = 'Deling blev afvist. Hold fingeren på billedet, og vælg Arkivér i Fotos.'; } }; hk.onclick = () => { const a = el('a', { href: gemUrl, download: fnavn }); document.body.append(a); a.click(); a.remove(); };
+  ark('Gem billedet', plads, str, fk, hk, info, el('p', { style: 'margin:0;color:var(--svag)' }, 'På iPhone: Tryk Gem i Fotos og vælg Arkivér billede, eller hold fingeren på billedet. Originalen bliver ikke rørt.')); lav();
+}
+function mereArk() {
+  const k = (t, f, d) => el('button', { onclick: () => { lukArk(); f(); }, disabled: d || null }, t), G = ['rot', 'fh', 'fv', 'vinkel', 'pv', 'ph', 'rect', 'fmt', 'visk', 'mv', 'form'];
+  ark('Mere', el('div', { class: 'liste' }, k('Kopiér indstillinger', () => { klipbord = kopi(P); try { localStorage.klip = JSON.stringify(klipbord); } catch { } pille('Kopieret. Åbn et andet billede, og vælg Indsæt', null, false, 3000); }), k('Indsæt indstillinger', async () => { const q = kopi(klipbord); for (const g of G) delete q[g]; if (q.himmel && q.himmel.startsWith('egen')) q.himmel = ''; Object.assign(P, q); gemTrin(); bygPanel(); await hentBehov(); tegnSnart(); }, !klipbord), k('Nulstil alt', () => { lapTil(P.visk, 0); P = kopi(Motor.NUL); gemTrin(); maskInd(); bygPanel(); tegnSnart(); }), k('Åbn et andet billede', () => $('#fil').click())), el('p', { style: 'margin:0;color:var(--svag)' }, `Foto Rediger ${VERSION}. Billeder og AI bliver på din egen enhed.`));
+}
+
+/* ---------- opstart ---------- */
+$('#top').append(el('button', { 'aria-label': 'Til forsiden', html: ik('hjem'), onclick: async () => { await gemNu(); $('#red').hidden = true; $('#start').hidden = false; base = null; visSeneste(); } }), el('div', { class: 'mid' }, el('button', { id: 'fort', 'aria-label': 'Fortryd', html: ik('fortryd'), onclick: () => gåTil(hi - 1) }), el('button', { id: 'gent', 'aria-label': 'Gentag', html: ik('gentag'), onclick: () => gåTil(hi + 1) }), el('button', { id: 'foer' }, 'Før')), el('button', { 'aria-label': 'Mere', html: ik('mere'), onclick: mereArk }), el('button', { id: 'gem', onclick: gemArk }, 'Gem'));
+{ const f = $('#foer'), s = v => { før = v; f.classList.toggle('til', v); tegnSnart(); }; f.addEventListener('pointerdown', () => s(true)); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) f.addEventListener(e, () => før && s(false)); f.addEventListener('contextmenu', e => e.preventDefault()); }
+FANER.forEach(([f, t]) => $('#faner').append(el('button', { 'data-f': f, onclick: () => visFane(f), html: ik(f) + `<span>${t}</span>` })));
+$('#vaelg').onclick = () => $('#fil').click(); $('#tag').onclick = () => $('#kamera').click(); $('#eks').onclick = async () => { const b = await (await fetch('eksempel.jpg')).blob(); åbn(b, 'eksempel.jpg'); };
+for (const i of ['#fil', '#kamera']) $(i).onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { if (base) await gemNu(); åbn(f, f.name); } };
+$('#himfil').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const i = await afkod(f), k = Math.min(1, 2048 / Math.max(i.width, i.height)), c = el('canvas', { width: Math.round(i.width * k), height: Math.round(i.height * k) }); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); const id = 'egen' + Date.now(); egen[id] = c.toDataURL('image/jpeg', .88); P.himmel = id; gemTrin(); bygPanel(); await hentBehov(); tegnSnart(); } catch { pille('Billedet kunne ikke læses', null, false, 3000); } };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) åbn(f, f.name); });
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(q => q.type.startsWith('image/')); if (f) åbn(f, 'indsat.jpg'); });
+addEventListener('keydown', e => { if (!base) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); gåTil(hi + (e.shiftKey ? 1 : -1)); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); gåTil(hi + 1); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); gemArk(); } else if (e.key === 'Escape') lukArk(); });
+new ResizeObserver(() => tegnSnart()).observe(scene); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', tegnSnart); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('visibilitychange', () => { if (document.hidden) gemNu(); else tegnSnart(); });
+try { klipbord = JSON.parse(localStorage.klip || 'null'); } catch { }
+visSeneste().then(a => { let f = null; try { f = sessionStorage.fortsaet; delete sessionStorage.fortsaet; } catch { } const p = f && a.find(q => String(q.id) === f); if (p) åbn(p.fil, p.navn, p); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });

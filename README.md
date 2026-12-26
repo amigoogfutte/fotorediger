@@ -1,0 +1,27 @@
+# Foto Rediger
+
+Billedredigering til telefon og computer, leveret af din egen Home Assistant. Billederne bliver på enheden, også når AI-værktøjerne bruges.
+
+- **Justér:** Løft (automatisk forbedring), lys, farver, detaljer, dybdelys, landskab, farvemix, kurve, sort-hvid, kant og korn
+- **Himmel:** 10 egne himmelbilleder eller dit eget foto, med tilpasning af landskabets lys
+- **Folk:** hud, ansigt, øjne, mund og form
+- **Slør:** bag motivet eller efter afstand
+- **Visk ud:** mal over det, der skal væk
+- **Stemning:** 24 egne farvestemninger
+- **Beskær:** formater, drej, ret op og perspektiv
+
+Originalen ændres aldrig. De seneste 12 redigeringer gemmes som kladder på enheden. Gemte billeder er højst 4096 punkter på den lange led.
+
+## Installation
+1. Markedsplads → tilføj `amigoogfutte/fotorediger` som integration, hent den, og genstart Home Assistant
+2. Indstillinger → Enheder og tjenester → Tilføj integration → **Foto Rediger**
+3. Åbn `/fotorediger-start` i Safari → Del → **Føj til hjemmeskærm**
+
+## Tredjepart
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT)
+- [MiDaS small](https://github.com/isl-org/MiDaS) (MIT): afstand i billedet
+- [U²-Net p](https://github.com/xuebinqin/U-2-Net) (Apache 2.0): motiv
+- [MediaPipe](https://github.com/google-ai-edge/mediapipe) ansigtsmodeller (Apache 2.0)
+- [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk) (SIL OFL 1.1)
+
+Himmelbilleder, eksempelbillede, ikon og farvestemninger er lavet til appen.

@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Foto Rediger",
+        "description": "Install Foto Rediger? It appears in the sidebar and at /fotorediger-start."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Foto Rediger is already set up."
+    }
+  }
+}
