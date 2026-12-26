@@ -25,6 +25,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 .rul{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 16px}.rul::-webkit-scrollbar{display:none}.rul>*{flex:none}
 .knap{min-height:44px;padding:0 16px;border-radius:10px;background:var(--flade);font-weight:600}
 .knap.stor{background:var(--rod);color:var(--paa);min-height:50px;font-size:17px}
+.knap.gemt{opacity:1;min-height:50px;font-size:17px;background:none;box-shadow:inset 0 0 0 2px var(--streg)}
 /* start */
 #start{position:fixed;inset:0;overflow-y:auto;background:var(--panel);-webkit-overflow-scrolling:touch}
 #helt{position:relative;height:calc(100dvh - 210px);min-height:330px;overflow:hidden;background:#8fa3b0}
@@ -38,6 +39,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 #sliste{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px}
 #sliste>div{position:relative;aspect-ratio:1;background:var(--flade);border-radius:4px;overflow:hidden}#sliste img{width:100%;height:100%;object-fit:cover;display:block}
 #sliste button.aabn{position:absolute;inset:0;width:100%;height:100%}#sliste button.slet{position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:center;color:#fff}#sliste button.slet svg{background:rgba(0,0,0,.55);border-radius:50%;padding:3px;width:24px;height:24px}
+#tilbage{position:absolute;right:16px;top:calc(14px + var(--st));background:rgba(20,20,20,.62);color:#fff}
 /* redigering */
 #red{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);background:var(--panel)}
 #top{display:flex;align-items:center;gap:2px;padding:calc(4px + var(--st)) 8px 4px}
@@ -92,6 +94,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 <body>
 <section id="start">
   <div id="helt"><img src="helt-1.jpg" alt=""><img src="helt-2.jpg" alt=""><img src="helt-3.jpg" alt=""><h1>Foto<br>Rediger</h1></div>
+  <button class="knap" id="tilbage" hidden>Tilbage til Fotografi</button>
   <div id="valg">
     <button class="knap stor" id="vaelg">Vælg billede</button>
     <div class="to"><button class="knap" id="tag">Tag et billede</button><button class="knap" id="eks">Prøv et eksempel</button></div>
