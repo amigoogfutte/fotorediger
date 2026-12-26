@@ -62,3 +62,17 @@ const STEMNINGER = (() => {
   const id = {}; O.forEach(g => g[1].forEach(s => id[s[0]] = { navn: s[1], fn: lav(s[2]) }));
   return { grupper: O.map(g => ({ navn: g[0], ids: g[1].map(s => s[0]) })), id };
 })();
+
+/* "Ét tryk": hele udtryk, der først retter lyset og så lægger stemning på. Egne opskrifter; tallene er de samme som skydernes. */
+const EFFEKTER = {
+  julelys: ['Julelys', { loft: 84, eksp: -17, hoj: -28, lysv: 80, glod: 40, glodS: 45, koldv: 40, himD: 66, varmN: 16, mLys: 6, hud: 22, levende: 14, vig: -22 }],
+  vinteraften: ['Vinteraften', { loft: 78, eksp: -18, hoj: -25, koldv: 74, himD: 72, lysv: 46, glod: 22, glodS: 40, kontrast: 8, mLys: 6, vig: -28 }],
+  bylys: ['Byens lys', { loft: 80, eksp: -22, hoj: -30, kontrast: 18, lysv: 92, glod: 40, glodS: 60, koldv: 56, himD: 84, varmN: 12, klar: 14, mLys: 8, vig: -26 }],
+  solstrejf: ['Solstrejf', { loft: 62, eksp: -6, hoj: -16, gylden: 64, glod: 26, glodS: 75, temp: 9, levende: 14, mLys: 6, skyg: 8 }],
+  portraet: ['Flot portræt', { loft: 66, mLys: 15, bLys: -13, hud: 38, glans: 28, ojne: 22, poser: 28, temp: 4, slor: 34, levende: 10 }],
+  klarluft: ['Klar luft', { loft: 90, hoj: -10, dis: 34, struk: 20, klar: 18, levende: 26, himD: 26 }],
+  friskfarver: ['Friske farver', { loft: 88, levende: 42, maet: 8, klar: 12, mLys: 4, himD: 18 }],
+  nysne: ['Nysne', { loft: 75, eksp: 5, hoj: -10, koldv: 34, hvid: 18, levende: 14, struk: 14, glod: 10, glodS: 60 }],
+  bloeddroem: ['Blød drøm', { loft: 74, eksp: -4, hoj: -14, glod: 58, glodS: 85, struk: -26, sort: 18, temp: 5, hud: 24, maet: -4 }],
+  uvejrsluft: ['Uvejrsluft', { loft: 74, eksp: -14, struk: 50, klar: 30, himD: 60, koldv: 30, maet: -18, vig: -34 }],
+};

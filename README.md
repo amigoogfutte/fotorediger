@@ -7,7 +7,9 @@ Billedredigering til telefon og computer, leveret af din egen Home Assistant. Bi
 - **Folk:** hud, ansigt, øjne, mund og form
 - **Slør:** bag motivet eller efter afstand
 - **Visk ud:** mal over det, der skal væk
+- **Ét tryk:** 10 egne effekter (Julelys, Vinteraften, Byens lys, Solstrejf, Flot portræt m.fl.), der retter fladt lys og lægger stemning på. Vises på dit eget foto
 - **Stemning:** 24 egne farvestemninger
+- **Lys og glød:** varme lamper, glød om lyset, kølige skygger og dybere himmel
 - **Beskær:** formater, drej, ret op og perspektiv
 
 Originalen ændres aldrig. De seneste 12 redigeringer gemmes som kladder på enheden. Gemte billeder er højst 4096 punkter på den lange led.

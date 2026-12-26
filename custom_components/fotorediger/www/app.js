@@ -1,5 +1,6 @@
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
+Motor.opskrift = Object.fromEntries(Object.entries(EFFEKTER).map(([k, v]) => [k, v[1]]));
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
 const IK = {
@@ -16,12 +17,13 @@ const SK = { // navn, min, maks
   struk: ['Struktur'], klar: ['Dybde i toner'], fin: ['Fine detaljer'], skarp: ['Skarphed', 0, 100], stoj: ['Fjern støj', 0, 100],
   naer: ['Lys tæt på'], fjern: ['Lys langt væk'], graense: ['Grænsen mellem dem', 0, 100, 50], varmN: ['Varme tæt på'], varmF: ['Varme langt væk'], mLys: ['Lys på motivet'], bLys: ['Lys på baggrunden'],
   lov: ['Løv: efterår – frodigt'], gylden: ['Aftensol', 0, 100], dis: ['Dis: mere – mindre'], taage: ['Tåge i det fjerne', 0, 100], shR: ['Røde toner'], shG: ['Grønne toner'], shB: ['Blå toner'], vig: ['Kant: mørk – lys'], vigS: ['Kantens afstand', 0, 100, 50], korn: ['Korn', 0, 100], kornS: ['Kornstørrelse', 0, 100, 40],
+  lysv: ['Varme lamper', 0, 100], glod: ['Glød om lyset', 0, 100], glodS: ['Glødens størrelse', 0, 100, 50], koldv: ['Kølige skygger', 0, 100], himD: ['Dyb himmel', 0, 100], effS: ['Styrke', 0, 100, 80],
   hH: ['Flyt op – ned'], hX: ['Flyt til siden'], hS: ['Størrelse'], hLys: ['Tilpas landskabets lys', 0, 100, 45], hDis: ['Dis ved horisonten', 0, 100, 25], hEv: ['Himlens lysstyrke'], hTemp: ['Himlens varme'], hSlor: ['Uskarp himmel', 0, 100], hStop: ['Stop himlen højere oppe', 0, 100],
   hud: ['Glat hud', 0, 100], glans: ['Fjern glans', 0, 100], ansLys: ['Lys i ansigtet'], slank: ['Ansigtsbredde: smallere', 0, 100], smil: ['Smil'], ojne: ['Klare øjne', 0, 100], poser: ['Mørke rande væk', 0, 100], ojenstr: ['Øjnenes størrelse'], taender: ['Hvidere tænder', 0, 100], laeber: ['Læbefarve', 0, 100],
   slor: ['Sløring', 0, 100], slorF: ['Skarpt ved: fjernt – tæt på', 0, 100, 80], slorD: ['Hvor meget er skarpt', 0, 100, 25], slorLys: ['Lyspletter', 0, 100, 40], stemS: ['Styrke', 0, 100, 80], vinkel: ['Ret op', -45, 45], pv: ['Hælder lodret'], ph: ['Hælder vandret'],
 };
 const DELE = {
-  juster: [['loft', 'Løft', ['loft']], ['lys', 'Lys', ['eksp', 'kontrast', 'hoj', 'skyg', 'hvid', 'sort']], ['farve', 'Farver', ['temp', 'tint', 'levende', 'maet']], ['detalje', 'Detaljer', ['struk', 'klar', 'fin', 'skarp', 'stoj']], ['dybde', 'Dybdelys', ['naer', 'fjern', 'graense', 'varmN', 'varmF', 'mLys', 'bLys']], ['land', 'Landskab', ['lov', 'gylden', 'dis', 'taage']], ['mix', 'Farvemix', ['mix']], ['kurve', 'Kurve', ['kurve']], ['sh', 'Sort-hvid', ['sh', 'shR', 'shG', 'shB']], ['kant', 'Kant og korn', ['vig', 'vigS', 'korn', 'kornS']]],
+  juster: [['loft', 'Løft', ['loft']], ['lys', 'Lys', ['eksp', 'kontrast', 'hoj', 'skyg', 'hvid', 'sort']], ['farve', 'Farver', ['temp', 'tint', 'levende', 'maet']], ['detalje', 'Detaljer', ['struk', 'klar', 'fin', 'skarp', 'stoj']], ['glod', 'Lys og glød', ['lysv', 'glod', 'glodS', 'koldv', 'himD']], ['dybde', 'Dybdelys', ['naer', 'fjern', 'graense', 'varmN', 'varmF', 'mLys', 'bLys']], ['land', 'Landskab', ['lov', 'gylden', 'dis', 'taage']], ['mix', 'Farvemix', ['mix']], ['kurve', 'Kurve', ['kurve']], ['sh', 'Sort-hvid', ['sh', 'shR', 'shG', 'shB']], ['kant', 'Kant og korn', ['vig', 'vigS', 'korn', 'kornS']]],
   folk: [['hud', 'Hud', ['hud', 'glans']], ['ansigt', 'Ansigt', ['ansLys', 'smil', 'slank']], ['ojne', 'Øjne', ['ojne', 'poser', 'ojenstr']], ['mund', 'Mund', ['taender', 'laeber']], ['form', 'Form', ['form']]],
 };
 const FANER = [['stem', 'Stemning'], ['juster', 'Justér'], ['himmel', 'Himmel'], ['folk', 'Folk'], ['slor', 'Slør'], ['visk', 'Visk ud'], ['skaer', 'Beskær']];
@@ -30,7 +32,7 @@ const MIXF = [['Rød', 0], ['Orange', 30], ['Gul', 60], ['Grøn', 120], ['Turkis
 const std = k => SK[k][3] || 0;
 
 /* ---------- tilstand ---------- */
-let P = kopi(Motor.NUL), hist = [], hi = -1, aktiv = 'juster', del = { juster: 'loft', folk: 'hud' }, base = null, navn = 'billede', fil = null, pid = null, exif = null, lapper = [], masker = { himmel: [], motiv: [] }, egen = {}, før = false, V = { z: 1, x: 0, y: 0 }, penselTil = null, penS = 34, penLæg = 1, stregM = null, formNr = 0, mixNr = 0, kurveK = 'm', stemG = 0, billedNr = 0, klipbord = null, startRot = 0, kildeId = null, nas = false, indForside = false;
+let P = kopi(Motor.NUL), hist = [], hi = -1, aktiv = 'juster', del = { juster: 'loft', folk: 'hud' }, base = null, navn = 'billede', fil = null, pid = null, exif = null, lapper = [], masker = { himmel: [], motiv: [] }, egen = {}, før = false, V = { z: 1, x: 0, y: 0 }, penselTil = null, penS = 34, penLæg = 1, stregM = null, formNr = 0, mixNr = 0, kurveK = 'm', stemG = -1, billedNr = 0, klipbord = null, startRot = 0, kildeId = null, nas = false, indForside = false;
 // Åbnet inde i Fotografi: billedet kommer derfra, og Tilbage går dertil igen.
 const IND = window.parent !== window && location.hash === '#fra-fotografi';
 const tilFotografi = (t, o = {}) => parent.postMessage({ app: 'fotorediger', t, ...o }, location.origin);
@@ -47,20 +49,20 @@ function arbejder() {
 const spørg = (o, t) => new Promise((a, b) => { const id = ++wn; wv[id] = [a, b]; arbejder().postMessage({ ...o, id }, t || []); });
 const data = m => { const s = Motor.skaleret(base, m), c = document.createElement('canvas'); c.width = s.width; c.height = s.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(s, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
 const TXT = { himmel: 'Finder himlen', motiv: 'Finder motivet', dybde: 'Måler dybden', ansigter: 'Finder ansigter' };
-function kræv(n) {
+function kræv(n, stille) { // stille: hjælper en effekt, så det gør ikke noget, hvis der ikke er fx himmel eller ansigter
   if (ai[n]) return ai[n]; const nr = billedNr;
   return ai[n] = (async () => {
     if (!ai.klar) ai.klar = (async () => { const l = data(768), s = data(1600); ai.w = l.width; ai.h = l.height; await spørg({ op: 'nyt', nr, lille: l, stor: s }); })();
     await ai.klar; pille(TXT[n], null, true); const r = await spørg({ op: n }); if (nr !== billedNr) return null;
-    if (n === 'ansigter') { Motor.ansigter(r.ansigter); pille(r.ansigter.length ? '' : 'Jeg kan ikke finde et ansigt på billedet', null, false, 2600); }
-    else { if (n !== 'dybde') { masker[n][0] = r.maske; } if (n === 'himmel') Motor.spor(r.spor, ai.w, ai.h); Motor.maske(n, n === 'dybde' ? r.maske : masker[n][P.mv[n]] || r.maske, ai.w, ai.h); pille(n === 'himmel' && r.andel < .004 ? 'Jeg kan ikke finde himlen. Mal den selv ind med Ret masken' : n === 'motiv' && r.andel < .004 ? 'Jeg kan ikke finde et tydeligt motiv. Prøv Afstand' : '', null, false, 4200); }
+    if (n === 'ansigter') { Motor.ansigter(r.ansigter); pille(r.ansigter.length || stille ? '' : 'Jeg kan ikke finde et ansigt på billedet', null, false, 2600); }
+    else { if (n !== 'dybde') { masker[n][0] = r.maske; } if (n === 'himmel') Motor.spor(r.spor, ai.w, ai.h); Motor.maske(n, n === 'dybde' ? r.maske : masker[n][P.mv[n]] || r.maske, ai.w, ai.h); if (n === 'motiv') Motor.M.andel = r.andel; if (n === 'himmel') Motor.M.himAndel = r.andel; pille(stille ? '' : n === 'himmel' && r.andel < .004 ? 'Jeg kan ikke finde himlen. Mal den selv ind med Ret masken' : n === 'motiv' && r.andel < .004 ? 'Jeg kan ikke finde et tydeligt motiv. Prøv Afstand' : '', null, false, 4200); }
     tegnSnart(); return r;
   })().catch(e => { delete ai[n]; delete ai.klar; if (nr === billedNr) pille('Det gik ikke: ' + e.message, null, false, 5000); return null; });
 }
-function behov(q = P) { // hvilke AI-lag skal bruges til de valgte indstillinger
-  const b = []; if (q.himmel) b.push('himmel', 'dybde'); if (q.naer || q.fjern || q.varmN || q.varmF || q.taage || q.dis || (q.slor && q.slorKilde === 'dybde')) b.push('dybde'); if (q.mLys || q.bLys || (q.slor && q.slorKilde === 'motiv')) b.push('dybde', 'motiv'); if (['hud', 'glans', 'ansLys', 'slank', 'smil', 'ojne', 'poser', 'ojenstr', 'taender', 'laeber'].some(k => q[k])) b.push('ansigter', 'dybde', 'motiv'); return [...new Set(b)];
+function behov(q = Motor.flet(P)) { // hvilke AI-lag skal bruges til de valgte indstillinger
+  const b = []; if (q.himmel || q.himD) b.push('dybde', 'himmel'); if (q.naer || q.fjern || q.varmN || q.varmF || q.taage || q.dis || (q.slor && q.slorKilde === 'dybde')) b.push('dybde'); if (q.mLys || q.bLys || q.lysv || q.koldv || (q.slor && q.slorKilde === 'motiv')) b.push('dybde', 'motiv'); if (['hud', 'glans', 'ansLys', 'slank', 'smil', 'ojne', 'poser', 'ojenstr', 'taender', 'laeber'].some(k => q[k])) b.push('ansigter', 'dybde', 'motiv'); return [...new Set(b)];
 }
-const hentBehov = async () => { for (const n of behov()) await kræv(n); if (P.himmel) await himmelInd(P.himmel); if (P.stem) Motor.lut(P.stem, STEMNINGER.id[P.stem].fn); };
+const hentBehov = async () => { const egne = behov(P); for (const n of behov()) await kræv(n, !egne.includes(n)); if (P.himmel) await himmelInd(P.himmel); if (P.stem) Motor.lut(P.stem, STEMNINGER.id[P.stem].fn); };
 
 let pt = 0; function pille(t, a, vent, tid) { const p = $('#pille'); clearTimeout(pt); if (!t) { pt = setTimeout(() => p.hidden = true, 150); return; } p.hidden = false; p.textContent = t; if (a != null) p.append(el('i', { style: `transform:scaleX(${a})` })); if (tid) pt = setTimeout(() => p.hidden = true, tid); }
 
@@ -107,7 +109,7 @@ function skyder(k, o = {}) {
   r.addEventListener('keydown', e => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (s) { e.preventDefault(); sætV(hent() + s * (e.shiftKey ? 10 : 1) * (k === 'vinkel' ? .1 : 1), true); } }); r.vis = vis; vis(); return r;
 }
 const chip = (t, til, ved, ikon) => el('button', { class: 'chip' + (til ? ' til' : ''), onclick: ved, html: ikon ? ik(ikon, 20) + (t ? `<span>${t}</span>` : '') : '', 'aria-pressed': !!til }, ikon ? '' : t);
-function brugt(ks) { return ks.some(k => k === 'mix' ? P.mix && P.mix.some(m => m.some(x => x)) : k === 'kurve' ? !!P.kurve : k === 'form' ? P.form.some(f => f.k) : k === 'graense' || k === 'vigS' || k === 'kornS' ? false : P[k] !== Motor.NUL[k]); }
+function brugt(ks) { return ks.some(k => k === 'mix' ? P.mix && P.mix.some(m => m.some(x => x)) : k === 'kurve' ? !!P.kurve : k === 'form' ? P.form.some(f => f.k) : k === 'graense' || k === 'vigS' || k === 'kornS' || k === 'glodS' ? false : P[k] !== Motor.NUL[k]); }
 function mærk() { document.querySelectorAll('#under button[data-d]').forEach(b => { const d = DELE[aktiv].find(x => x[0] === b.dataset.d); b.classList.toggle('brugt', brugt(d[2])); }); }
 
 /* ---------- panelet ---------- */
@@ -153,12 +155,21 @@ function formVis(m) { const e = $('#form'), on = aktiv === 'folk' && del.folk ==
 { const e = $('#form'); let g = null; e.addEventListener('pointerdown', q => { g = P.form[formNr]; e.setPointerCapture(q.pointerId); q.stopPropagation(); }); e.addEventListener('pointermove', q => { if (!g) return; const [x, y] = tilKilde(q.clientX, q.clientY); g.x = kl(x, 0, 1); g.y = kl(y, 0, 1); tegnSnart(); }); const s = () => { if (g) gemTrin(); g = null; }; e.addEventListener('pointerup', s); e.addEventListener('pointercancel', s); }
 
 let brik = null; function stemPanel(u, i) {
-  STEMNINGER.grupper.forEach((g, n) => u.append(chip(g.navn, n === stemG, () => { stemG = n; bygPanel(); })));
+  u.append(chip('Ét tryk', stemG < 0, () => { stemG = -1; bygPanel(); })); STEMNINGER.grupper.forEach((g, n) => u.append(chip(g.navn, n === stemG, () => { stemG = n; bygPanel(); })));
+  if (stemG < 0) return effektPanel(i);
   if (!brik || brik.nr !== billedNr) { const c = document.createElement('canvas'); c.width = c.height = 148; const s = Math.min(base.width, base.height); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(Motor.skaleret(base, 600), 0, 0); const t = Motor.skaleret(base, 400), q = Math.min(t.width, t.height); x.drawImage(t, (t.width - q) / 2, (t.height - q) / 2, q, q, 0, 0, 148, 148); void s; brik = { nr: billedNr, d: x.getImageData(0, 0, 148, 148) }; }
   const r = el('div', { class: 'rul stribe', style: 'padding-top:4px;gap:8px' }), vælg = id => { P.stem = id; if (id) Motor.lut(id, STEMNINGER.id[id].fn); gemTrin(); bygPanel(); tegnSnart(); };
   r.append(el('button', { class: 'brik' + (P.stem ? '' : ' til'), onclick: () => vælg('') }, el('span', { class: 'tomt', html: ik('ingen', 26) }), 'Ingen'));
   for (const id of STEMNINGER.grupper[stemG].ids) { const c = el('canvas', { width: 148, height: 148 }), S = STEMNINGER.id[id], d = new ImageData(new Uint8ClampedArray(brik.d.data), 148, 148), a = d.data; for (let k = 0; k < a.length; k += 4) { const q = S.fn(a[k] / 255, a[k + 1] / 255, a[k + 2] / 255); a[k] = q[0] * 255; a[k + 1] = q[1] * 255; a[k + 2] = q[2] * 255; } c.getContext('2d').putImageData(d, 0, 0); r.append(el('button', { class: 'brik' + (P.stem === id ? ' til' : ''), onclick: () => vælg(id) }, c, S.navn)); }
   const gl_ = $('#ind .stribe')?.scrollLeft; i.append(r); if (P.stem) i.append(skyder('stemS')); r.querySelector('.til')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); void gl_;
+}
+// "Ét tryk": prøvebillederne laves af ens eget foto; med AI-lagene, så snart de er klar
+let effNr = 0; function effektPanel(i) {
+  const r = el('div', { class: 'rul stribe', style: 'padding-top:4px;gap:8px' }), nr = ++effNr, vælg = async id => { P.eff = id; gemTrin(); bygPanel(); tegnSnart(); if (id) { await hentBehov(); tegnSnart(); if (aktiv === 'stem' && stemG < 0) prøver(); } }, felter = [];
+  r.append(el('button', { class: 'brik' + (P.eff ? '' : ' til'), onclick: () => vælg('') }, el('span', { class: 'tomt', html: ik('ingen', 26) }), 'Ingen'));
+  for (const id in EFFEKTER) { const c = el('canvas', { width: 148, height: 148 }); felter.push([id, c]); r.append(el('button', { class: 'brik' + (P.eff === id ? ' til' : ''), 'data-e': id, onclick: () => vælg(id) }, c, EFFEKTER[id][0])); }
+  const prøver = () => { let k = 0; const næste = () => { if (nr !== effNr || !base || $('#red').hidden || !felter[k]) return; const [id, c] = felter[k++]; try { c.getContext('2d').drawImage(Motor.mini({ ...P, eff: id, effS: 85 }, 148), 0, 0); } catch (e) { console.warn(e); return; } tegnNu(); setTimeout(næste, 12); }; næste(); };
+  i.append(r); if (P.eff) i.append(skyder('effS')); r.querySelector('.til')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); setTimeout(prøver, 40);
 }
 async function himmelInd(id) {
   if (Motor.himmelId === id) return; const b = new Image(); b.src = egen[id] || `himmel/${id}.jpg`; try { await b.decode(); Motor.sætHimmel(id, b); tegnSnart(); } catch { pille('Himlen kunne ikke hentes', null, false, 3000); }

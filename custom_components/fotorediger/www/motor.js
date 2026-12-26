@@ -8,6 +8,7 @@ const Motor = (() => {
     himmel: '', hH: 0, hS: 0, hX: 0, hSpejl: 0, hLys: 45, hDis: 25, hSlor: 0, hTemp: 0, hEv: 0, hStop: 0,
     hud: 0, glans: 0, ansLys: 0, ojne: 0, poser: 0, taender: 0, laeber: 0, slank: 0, ojenstr: 0, smil: 0, form: [],
     slor: 0, slorKilde: 'motiv', slorF: 80, slorD: 25, slorForm: 0, slorLys: 40,
+    lysv: 0, glod: 0, glodS: 50, koldv: 0, himD: 0, eff: '', effS: 80,
     stem: '', stemS: 80, kurve: null, mix: null,
     rot: 0, fh: 0, fv: 0, vinkel: 0, pv: 0, ph: 0, rect: null, fmt: 'fri',
     visk: 0, mv: { himmel: 0, motiv: 0 },
@@ -66,17 +67,19 @@ const Motor = (() => {
           c=mix(r,sk,a);}
         o=vec4(clamp(c,0.,1.),1.);}`,
     // --- lys og farver
-    tone: `uniform sampler2D T,M,G,K;uniform sampler3D L;uniform vec2 px;
-      uniform float eksp,kontrast,hoj,skyg,hvid,sort,temp,tint,maet,levende,struk,klar,fin,skarp,naer,fjern,graense,varmN,varmF,mLys,bLys,lov,gylden,dis,taage,sh,stemS,hk,har3d,mixon;
+    tone: `uniform sampler2D T,M,G,K,HE;uniform vec3 sAvg;uniform float hSpor,mst;uniform sampler3D L;uniform vec2 px;
+      uniform vec2 niv;uniform float lysv,koldv,himD;uniform float eksp,kontrast,hoj,skyg,hvid,sort,temp,tint,maet,levende,struk,klar,fin,skarp,naer,fjern,graense,varmN,varmF,mLys,bLys,lov,gylden,dis,taage,sh,stemS,hk,har3d,mixon;
       uniform vec3 shw;uniform vec3 mx[8];uniform vec3 lufts;out vec4 o;
       vec3 r2h(vec3 c){float M=max(c.r,max(c.g,c.b)),m=min(c.r,min(c.g,c.b)),d=M-m,h=0.;if(d>1e-5){if(M==c.r)h=mod((c.g-c.b)/d,6.);else if(M==c.g)h=(c.b-c.r)/d+2.;else h=(c.r-c.g)/d+4.;}return vec3(h*60.,M<=1e-5?0.:d/M,M);}
       vec3 h2r(vec3 h){float c=h.z*h.y,x=h.x/60.;vec3 k=clamp(abs(mod(x+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);return h.z-c+c*k;}
       vec3 skalL(vec3 c,float l0,float l1){l1=max(l1,0.);vec3 r=c*(l1/max(l0,.012));vec3 a=c+(l1-l0);return mix(a,r,.62);}
-      void main(){vec3 c=texture(T,uv).rgb;vec4 m=texture(M,uv),g=texture(G,uv);float L0=lum(c);float b1=g.r*L0+g.g,b2=g.b*L0+g.a;
+      void main(){vec3 c=texture(T,uv).rgb;vec4 m=texture(M,uv),g=texture(G,uv);float L0=lum(c);float b1=g.r*L0+g.g,b2=g.b*L0+g.a;vec3 c0=c;float rv=smoothstep(.10,.30,(c.r-c.b)/max(c.r,.05));
+        // hvid- og sortpunkt først: retter fladt, gråt lys
+        float nk=1./max(.2,niv.y-niv.x);c=max((c-niv.x)*nk,0.);L0=max((L0-niv.x)*nk,0.);b1=max((b1-niv.x)*nk,0.);b2=max((b2-niv.x)*nk,0.);
         float d=m.b,himmel=m.r;
         // små detaljer
         vec3 bl=vec3(0.);float s1=0.,s2=0.;
-        if(skarp>0.||fin!=0.){for(int i=0;i<8;i++){float a=float(i)*.7854+.3;vec2 e=vec2(cos(a),sin(a))*px;s1+=lum(texture(T,uv+e*.9).rgb);s2+=lum(texture(T,uv+e*3.2).rgb);}s1/=8.;s2/=8.;}
+        if(skarp>0.||fin!=0.){for(int i=0;i<8;i++){float a=float(i)*.7854+.3;vec2 e=vec2(cos(a),sin(a))*px;s1+=lum(texture(T,uv+e*.9).rgb);s2+=lum(texture(T,uv+e*3.2).rgb);}s1/=8.;s2/=8.;s1=max((s1-niv.x)*nk,0.);s2=max((s2-niv.x)*nk,0.);}
         // lys: kantbevarende, så himmel og motiv ikke får glorier
         float n=smoothstep(graense-.30,graense+.30,d);
         float ev=eksp*2.4+skyg*1.7*pow(1.-clamp(b2,0.,1.),2.2)*(1.-himmel*.5)+hoj*(hoj>0.?1.5:.95*(1.-.45*smoothstep(.82,1.,L0)))*smoothstep(.40,.95,b2)+naer*1.7*n+fjern*1.7*(1.-n)*(1.-himmel*.35)+mLys*1.5*m.g+bLys*1.7*(1.-m.g);
@@ -84,6 +87,14 @@ const Motor = (() => {
         vec3 x=pow(c,vec3(2.2));vec3 wb=vec3(exp(t*.34),exp(-tint*.20+t*.03),exp(-t*.52));wb/=dot(wb,vec3(.2126,.7152,.0722));
         x*=wb*exp2(ev);vec3 y=x;y=mix(y,.55+.45*(1.-exp(-(y-.55)/.45)),step(.55,y));x=mix(x,y,clamp(max(ev,0.)*1.6+abs(t)*.5,0.,1.));
         c=pow(max(x,0.),vec3(1./2.2));
+        // lamper og varme lys: gyldne, lyse punkter, der lyser op mod omgivelserne
+        float vt=smoothstep(.03,.20,c.r-c.b);{float pr=smoothstep(.06,.24,L0-b2);vt*=max(smoothstep(.015,.085,c.r-c.g),pr*smoothstep(-.02,.03,c.r-c.g)*smoothstep(.45,.75,L0));}float lp=vt*clamp(smoothstep(.02,.16,L0-b2)+.55*smoothstep(.62,.92,L0),0.,1.)*(1.-.85*m.g);
+        if(lysv>0.){float w=lysv*lp;vec3 v1=c*vec3(1.46,1.04,.50);float hot=smoothstep(.70,1.,lum(c));v1=mix(v1,vec3(1.12,.95,.68)*max(lum(c),.9),hot*.55);c=mix(c,v1,w);float o2=lysv*vt*(1.-.8*m.g)*.6;c*=mix(vec3(1.),vec3(1.10,.96,.74),o2);}
+        // kølige skygger og neutrale flader, men ikke hud og lamper
+        if(koldv>0.){float w=koldv*(1.-max(vt,rv))*(1.-.82*m.g)*(1.-.45*smoothstep(.75,1.,L0));float l1=lum(c);c*=mix(vec3(1.),vec3(.80,.95,1.24),w);c*=l1/max(lum(c),.01);}
+        // himlen bliver dybere; varme flader (hud, træ, solnedgang) røres ikke, og hullerne i trækroner følger med, når de har himlens farve
+        if(himD>0.){float hm=0.;for(int i=0;i<16;i++){float a=float(i)*2.39996;hm+=texture(M,uv+vec2(cos(a),sin(a))*px*mst*(5.+float(i)*3.4)).r;}vec3 E=hSpor>.5?texture(HE,uv).rgb:sAvg;float lig=1.-smoothstep(.12,.34,length(c0-E));
+          hm=max(himmel,clamp(hm*.22,0.,1.)*lig*(1.-m.g));float w=himD*hm*(1.-lp)*(1.-rv);float l1=lum(c);vec3 bl=l1*vec3(.42,.86,1.72);c=mix(c,vec3(l1),min(1.,w*1.5)*step(c.b,max(c.r,c.g)));c=mix(c,mix(c,bl,.62)*mix(1.,.50,smoothstep(.10,.75,l1)),w);}
         // dis væk
         if(dis!=0.){float h=min(c.r,min(c.g,c.b));float hz=mix(b2,h,.6)*(.55+.45*(1.-d));if(dis>0.){float tr=1.-dis*.72*hz;c=(c-lufts*(1.-tr))/max(tr,.2);c=mix(vec3(lum(c)),c,1.+dis*.18);}else c=mix(c,lufts,-dis*.5*(.35+.65*(1.-d)));c=max(c,0.);}
         c+=hvid*.24*c*c*c;c+=sort*.20*pow(1.-clamp(c,0.,1.),vec3(4.));c=max(c,0.);
@@ -117,6 +128,10 @@ const Motor = (() => {
         vec2 e=vec2(cos(a),sin(a))*f*k*max(r0,.0);vec4 q=texture(T,uv+e*px);float w=.02+smoothstep(.0,.35,q.a);vec3 l=pow(q.rgb,vec3(2.2));float b=lum(l);w*=1.+lysp*10.*b*b*b;s+=l*w;n+=w;}
       o=vec4(pow(s/n,vec3(1./2.2)),c0.a);}`,
     bsam: `uniform sampler2D T,U,C;uniform float R;out vec4 o;void main(){vec3 c=texture(T,uv).rgb;vec4 b=texture(U,uv);float a=smoothstep(.6,2.2,texture(C,uv).a*R);o=vec4(mix(c,b.rgb,a),1.);}`,
+    // --- glød: de lyseste steder spreder sig blødt
+    gud: `uniform sampler2D T,M;uniform vec2 px;out vec4 o;void main(){vec3 s=vec3(0.);for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec3 c=texture(T,uv+(vec2(x,y)-1.5)*px).rgb;float l=lum(c);float v=smoothstep(.02,.35,c.r-c.b)*(1.-texture(M,uv).g);s+=c*c*smoothstep(mix(.74,.52,v),mix(1.,.90,v),max(l,max(c.r,c.g)*.92))*(.55+.75*v);}o=vec4(s/16.,1.);}`,
+    blur: `uniform sampler2D T;uniform vec2 d;out vec4 o;void main(){vec3 s=vec3(0.);float n=0.;for(int i=-12;i<=12;i++){float f=float(i)/12.;float w=exp(-f*f*3.2);s+=texture(T,uv+d*f).rgb*w;n+=w;}o=vec4(s/n,1.);}`,
+    gsam: `uniform sampler2D T,U,V;uniform float a;out vec4 o;void main(){vec3 c=texture(T,uv).rgb;vec3 g=(texture(U,uv).rgb*1.5+texture(V,uv).rgb*2.6)*a;g=1.-exp(-g*1.5);c=1.-(1.-c)*(1.-g);c+=(hash(gl_FragCoord.xy)-.5)/255.;o=vec4(clamp(c,0.,1.),1.);}`,
     // --- geometri: beskæring, drejning, perspektiv, formning, kant og korn
     slut: `uniform sampler2D T,D,O,M;uniform vec4 rect;uniform vec2 F;uniform float vinkel,pv,ph,r90,fh,fv,vig,vigS,korn,kornS,vis,flip,har,oKanal;uniform vec2 ud;uniform vec3 accent;out vec4 o;
       void main(){vec2 u=uv;if(flip>.5)u.y=1.-u.y;vec2 q=(rect.xy+u*rect.zw-.5)*F;float c=cos(-vinkel),s=sin(-vinkel);vec2 p=vec2(q.x*c-q.y*s,q.x*s+q.y*c);
@@ -179,11 +194,11 @@ const Motor = (() => {
     const r = { W, H: Hh, src: tekst(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), k1: '', kg: '' };
     gl.bindTexture(gl.TEXTURE_2D, r.src); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, kild); r.kv = kv; return r;
   }
-  function sletR(r) { if (!r) return; gl.deleteTexture(r.src); for (const k of ['a', 'g1', 'g2', 't', 'c', 'b', 's', 's1', 's2']) slet(r[k]); }
+  function sletR(r) { if (!r) return; gl.deleteTexture(r.src); for (const k of ['a', 'g1', 'g2', 't', 'c', 'b', 's', 's1', 's2', 'l1', 'l2', 'l3', 'lu']) slet(r[k]); }
   let visStr = 2048;
-  function sæt(cv) { kilde = cv; kv++; sletR(R); R = null; ryd(); }
+  function sæt(cv) { kilde = cv; kv++; sletR(R); R = null; if (lR) { sletR(lR); lR = null; } ryd(); }
   function ændret() { kv++; if (R) { sletR(R); R = null; } }
-  function ryd() { M.himmel = M.motiv = M.dybde = null; M.har = {}; M.ansigter = []; M.hudf = []; M.w = M.h = 0; M.ver++; if (M.tex) gl.deleteTexture(M.tex); M.tex = null; for (const k of ['F', 'G', 'E', 'Fo']) { if (M[k]) gl.deleteTexture(M[k]); M[k] = null; } M.farve = null; dispId = ''; }
+  function ryd() { M.himmel = M.motiv = M.dybde = null; M.har = {}; M.andel = .3; M.himAndel = 0; M.sAvg = [.6, .7, .8]; M.ansigter = []; M.hudf = []; M.w = M.h = 0; M.ver++; if (M.tex) gl.deleteTexture(M.tex); M.tex = null; for (const k of ['F', 'G', 'E', 'Fo']) { if (M[k]) gl.deleteTexture(M[k]); M[k] = null; } M.farve = null; dispId = ''; }
   function skaleret(cv, maks) { const k = Math.min(1, maks / Math.max(cv.width, cv.height)); if (k === 1) return cv; const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(cv.width * k)); c.height = Math.max(1, Math.round(cv.height * k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, c.width, c.height); return c; }
   function klar() { if (!R || R.kv !== kv) { sletR(R); const s = skaleret(kilde, visStr); R = lavR(s, s.width, s.height); } return R; }
 
@@ -273,8 +288,9 @@ const Motor = (() => {
   let au = null; function auto() {
     if (au && au.kv === kv) return au; const { data: d, width: w, height: h } = lilleData(), n = w * h, L = new Float32Array(n); let sat = 0, r = 0, g = 0, b = 0, k = 0;
     for (let i = 0; i < n; i++) { const R0 = d[i * 4] / 255, G0 = d[i * 4 + 1] / 255, B0 = d[i * 4 + 2] / 255; L[i] = .299 * R0 + .587 * G0 + .114 * B0; const mx = Math.max(R0, G0, B0), mn = Math.min(R0, G0, B0); sat += mx > .02 ? (mx - mn) / mx : 0; if (mx - mn < .22 && L[i] > .15 && L[i] < .95) { r += R0; g += G0; b += B0; k++; } }
-    const s = L.slice().sort(), q = p => s[Math.min(n - 1, p * n | 0)], md = q(.5), lo = q(.01), hi = q(.99), p10 = q(.10), p90 = q(.90); sat /= n; const C = (x, a, c) => Math.min(c, Math.max(a, x));
-    au = { eksp: C((.47 - md) * .75, -.05, .30), skyg: C((.24 - p10) * 2.0, 0, .55), hoj: -C((p90 - .76) * 1.5, 0, .38), hvid: C((.97 - hi) * 1.7, -.1, .5), sort: -C((lo - .01) * 2.4 + .06, 0, .5), kontrast: C((.66 - (p90 - p10)) * .55 + .06, .06, .30), levende: C((.42 - sat) * 1.1 + .10, .05, .42), struk: .22, klar: .16, dis: C((lo - .06) * 1.2, 0, .3), temp: 0, tint: 0 };
+    const s = L.slice().sort(), q0 = p => s[Math.min(n - 1, p * n | 0)], C = (x, a, c) => Math.min(c, Math.max(a, x));
+    const bp = C(q0(.006) * .9 - .012, 0, .26), wp = C(q0(.994) + .02, Math.max(.55, bp + .4), 1), q = p => C((q0(p) - bp) / (wp - bp), 0, 1), md = q(.5), lo = q(.01), hi = q(.99), p10 = q(.10), p90 = q(.90); sat /= n;
+    au = { niv: [bp, wp], eksp: C((.47 - md) * .75, -.05, .30), skyg: C((.24 - p10) * 2.0, 0, .55), hoj: -C((p90 - .76) * 1.5, 0, .38), hvid: C((.97 - hi) * 1.7, -.1, .5), sort: -C((lo - .01) * 2.4 + .06, 0, .5), kontrast: C((.66 - (p90 - p10)) * .55 + .06, .06, .30), levende: C((.42 - sat) * 1.1 + .10, .05, .42), struk: .22, klar: .16, dis: C((lo - .06) * 1.2, 0, .3), temp: 0, tint: 0 };
     if (k > n * .08) { r /= k; g /= k; b /= k; au.temp = C(-(r - b) * .7, -.12, .08); au.tint = C((g - (r + b) / 2) * 1.6, -.10, .10); } au.kv = kv; return au;
   }
 
@@ -317,32 +333,46 @@ const Motor = (() => {
     const kg = (t1 === r.src ? 'src' : k1) + r.kv;
     if (r.kg !== kg) { const k = 512 / lang, w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(Hh * k)); if (!r.g1) { r.g1 = mål(w, h, 1, true); r.g2 = mål(w, h, 1, true); }
       kør('gm', r.g1, { T: t1 }); const b = (d1, d2) => { kør('blur2', r.g2, { T: r.g1.t[0], d: [1 / w, 0], r1: d1, r2: d2 }); kør('blur2', r.g1, { T: r.g2.t[0], d: [0, 1 / h], r1: d1, r2: d2 }); }; b(5, 26); kør('gab', r.g2, { T: r.g1.t[0] }); kør('blur2', r.g1, { T: r.g2.t[0], d: [1 / w, 0], r1: 4, r2: 16 }); kør('blur2', r.g2, { T: r.g1.t[0], d: [0, 1 / h], r1: 4, r2: 16 }); r.kg = kg; }
-    const A = P.loft ? auto() : null, q = P.loft / 100, v = k => f(k) + (A && A[k] ? A[k] * q : 0);
+    const A = P.loft ? auto() : null, q = P.loft / 100, nv = A ? [A.niv[0] * q, 1 - (1 - A.niv[1]) * q] : [0, 1], v = k => f(k) + (A && A[k] ? A[k] * q : 0);
     if (P.kurve) kurve(P.kurve); const mix = []; let mo = 0; for (let i = 0; i < 8; i++) { const m = P.mix && P.mix[i] || [0, 0, 0]; if (m[0] || m[1] || m[2]) mo = 1; mix.push(m[0] / 100, m[1] / 100, m[2] / 100); }
     let sw = [.299 + f('shR') * .6, .587 + f('shG') * .6, .114 + f('shB') * .6]; const ss = sw[0] + sw[1] + sw[2]; sw = Math.abs(ss) > .15 ? sw.map(x => x / ss) : [.299, .587, .114];
     const lf = M.sAvg, st = P.stem && lutId === P.stem;
     if (!r.t) r.t = mål(W, Hh);
-    kør('tone', r.t, { T: t1, M: M.tex, G: r.g2.t[0], K: P.kurve ? kurveTex : null, L: st ? lutTex : null, px, eksp: v('eksp'), kontrast: v('kontrast'), hoj: v('hoj'), skyg: v('skyg'), hvid: v('hvid'), sort: v('sort'), temp: v('temp'), tint: v('tint'), maet: v('maet'), levende: v('levende'), struk: v('struk'), klar: v('klar'), fin: v('fin'), skarp: v('skarp'), naer: f('naer'), fjern: f('fjern'), graense: 1 - (.05 + .9 * f('graense')), varmN: f('varmN'), varmF: f('varmF'), mLys: f('mLys'), bLys: f('bLys'), lov: f('lov'), gylden: f('gylden'), dis: v('dis'), taage: f('taage'), sh: P.sh ? 1 : 0, shw: sw, stemS: f('stemS'), hk: P.kurve ? 1 : 0, har3d: st ? 1 : 0, mixon: mo, mx: mix, lufts: [.80 * .5 + lf[0] * .5, .83 * .5 + lf[1] * .5, .87 * .5 + lf[2] * .5] });
+    kør('tone', r.t, { T: t1, M: M.tex, G: r.g2.t[0], niv: nv, HE: M.E, hSpor: M.E ? 1 : 0, sAvg: M.sAvg || [.6, .7, .8], mst: lang / 1600, lysv: f('lysv'), koldv: f('koldv'), himD: f('himD'), K: P.kurve ? kurveTex : null, L: st ? lutTex : null, px, eksp: v('eksp'), kontrast: v('kontrast'), hoj: v('hoj'), skyg: v('skyg'), hvid: v('hvid'), sort: v('sort'), temp: v('temp'), tint: v('tint'), maet: v('maet'), levende: v('levende'), struk: v('struk'), klar: v('klar'), fin: v('fin'), skarp: v('skarp'), naer: f('naer'), fjern: f('fjern'), graense: 1 - (.05 + .9 * f('graense')), varmN: f('varmN'), varmF: f('varmF'), mLys: f('mLys'), bLys: f('bLys'), lov: f('lov'), gylden: f('gylden'), dis: v('dis'), taage: f('taage'), sh: P.sh ? 1 : 0, shw: sw, stemS: f('stemS'), hk: P.kurve ? 1 : 0, har3d: st ? 1 : 0, mixon: mo, mx: mix, lufts: [.80 * .5 + lf[0] * .5, .83 * .5 + lf[1] * .5, .87 * .5 + lf[2] * .5] });
     let ud = r.t.t[0];
     if (P.slor && M.tex && (P.slorKilde === 'dybde' ? M.dybde : M.motiv)) {
       const w = W >> 1, h = Hh >> 1, Rr = f('slor') * lang * .5 * .034; if (!r.c) { r.c = mål(w, h); r.b = mål(w, h); r.s = mål(W, Hh); }
       kør('coc', r.c, { T: ud, M: M.tex, kilde: P.slorKilde === 'dybde' ? 1 : 0, fo: f('slorF'), om: f('slorD'), sd: M.sd });
       kør('bokeh', r.b, { T: r.c.t[0], px: [1 / w, 1 / h], R: Rr, form: P.slorForm, lysp: f('slorLys') }); kør('bsam', r.s, { T: ud, U: r.b.t[0], C: r.c.t[0], R: Rr }); ud = r.s.t[0];
     }
+    if (P.glod) {
+      const w = Math.max(8, W >> 2), h = Math.max(8, Hh >> 2), a = lang / 4 * (.006 + .012 * f('glodS')), b = lang / 4 * (.030 + .075 * f('glodS')); if (!r.l1) { r.l1 = mål(w, h, 1, true); r.l2 = mål(w, h, 1, true); r.l3 = mål(w, h, 1, true); r.lu = mål(W, Hh); }
+      kør('gud', r.l1, { T: ud, M: M.tex, px: [1 / W, 1 / Hh] }); kør('blur', r.l2, { T: r.l1.t[0], d: [a / w, 0] }); kør('blur', r.l3, { T: r.l2.t[0], d: [0, a / h] });
+      kør('blur', r.l2, { T: r.l3.t[0], d: [b / w, 0] }); kør('blur', r.l1, { T: r.l2.t[0], d: [0, b / h] }); kør('gsam', r.lu, { T: ud, U: r.l3.t[0], V: r.l1.t[0], a: f('glod') }); ud = r.lu.t[0];
+    }
     return ud;
   }
-  const NG = { rot: 0, fh: 0, fv: 0, vinkel: 0, pv: 0, ph: 0 };
   function slut(P, tex, w, h, rect, o) {
     const [FW, FH] = ramme(P); gl.canvas.width !== w && (gl.canvas.width = w); gl.canvas.height !== h && (gl.canvas.height = h);
     const har = o.før ? 0 : forskydning(P); gl.clearColor(0, 0, 0, 0);
     kør('slut', { f: null, w, h }, { T: tex, D: dispTex, O: overTex, M: M.tex, rect: [rect.x, rect.y, rect.w, rect.h], F: [FW, FH], vinkel: P.vinkel * Math.PI / 180, pv: P.pv / 100 * .4, ph: P.ph / 100 * .4, r90: P.rot, fh: P.fh, fv: P.fv, vig: o.før || o.ram ? 0 : P.vig / 100, vigS: P.vigS / 100, korn: o.før ? 0 : P.korn / 100, kornS: P.kornS / 100, vis: o.vis ? 1 : 0, oKanal: o.vis === 'himmel' ? 1 : o.vis === 'motiv' ? 2 : 0, flip: 1, har, ud: [w, h], accent: o.accent || [.9, .2, .1] });
   }
-  function tegn(P, o) { const r = klar(), t = kæde(P, r, o.før); slut(P, t, o.w, o.h, o.ram || felt(P), o); }
+  // "Ét tryk": effektens opskrift lægges oven i ens egne indstillinger, så begge dele kan ændres bagefter
+  let opskrift = {}; function flet(P) {
+    const e = P.eff && opskrift[P.eff]; if (!e) return P; const s = P.effS / 100, u = { ...P };
+    const a = M.sAvg, kold = !M.har.himmel ? 1 : !a || M.himAndel < .004 ? 0 : Math.min(1, Math.max(0, ((a[2] - a[0]) / Math.max(.05, ...a) + .05) / .11)), himF = kold, kF = M.har.himmel ? .45 + .55 * kold : 1;
+    for (const k in e) { if (k === 'himD' && !P.himmel) { u.himD = Math.min(100, P.himD + e.himD * s * himF); continue; } if (k === 'koldv') { u.koldv = Math.min(100, P.koldv + e.koldv * s * kF); continue; } if (k === 'stem') { if (!P.stem) { u.stem = e.stem; u.stemS = (e.stemS || 60) * s; } continue; } if (k === 'stemS') continue; if (k === 'glodS') { if (!P.glod) u.glodS = e[k]; continue; } if (k === 'himD' && P.himmel) continue; if (k === 'slor' && (P.slor || (M.har.motiv && M.andel < .03) || M.andel > .8)) continue; if (k === 'loft') { u.loft = Math.max(P.loft, e.loft * Math.min(1, s * 1.25)); continue; } u[k] = Math.min(100, Math.max(-100, P[k] + e[k] * s)); }
+    return u;
+  }
+  // lille prøvebillede til effektknapperne, med sin egen lille kæde
+  let lR = null; function mini(P, n) { if (!lR || lR.kv !== kv) { sletR(lR); const s = skaleret(kilde, 360); lR = lavR(s, s.width, s.height); } P = { ...flet(P), rect: null, rot: P.rot, vinkel: 0, pv: 0, ph: 0, form: [], slank: 0, ojenstr: 0, smil: 0, korn: 0 }; const t = kæde(P, lR), [a, b] = ramme(P), r = a / b; slut(P, t, n, n, r > 1 ? { x: .5 - .5 / r, y: 0, w: 1 / r, h: 1 } : { x: 0, y: .5 - .5 * r, w: 1, h: r }, {}); return gl.canvas; }
+  function tegn(P, o) { P = flet(P); const r = klar(), t = kæde(P, r, o.før); slut(P, t, o.w, o.h, o.ram || felt(P), o); }
   // Fuld størrelse: samme kæde på originalens opløsning
   function eksporter(P, maks) {
+    P = flet(P);
     const s = kilde, r = lavR(s, s.width, s.height), t = kæde(P, r), [a, b] = størrelse(P), k = Math.min(1, maks / Math.max(a, b), Math.sqrt(16.5e6 / (a * b))), w = Math.max(1, Math.round(a * k)), h = Math.max(1, Math.round(b * k));
     slut(P, t, w, h, felt(P), {}); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(gl.canvas, 0, 0); sletR(r); return c;
   }
   function overlæg(a, w, h) { if (overTex) gl.deleteTexture(overTex); overTex = a ? tekst(w, h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, a) : null; }
-  return { NUL, init, sæt, ændret, maske, spor, pak, ansigter, sætHimmel, lut, lin, tegn, eksporter, overlæg, felt, størrelse, tilKilde, ramme, indenfor, M, skaleret, auto, set visStr(v) { visStr = v; }, get kilde() { return kilde; }, get tabt() { return gl.isContextLost(); }, get himmelId() { return hId; }, nulstilTex() { R = null; } };
+  return { NUL, flet, mini, set opskrift(o) { opskrift = o; }, init, sæt, ændret, maske, spor, pak, ansigter, sætHimmel, lut, lin, tegn, eksporter, overlæg, felt, størrelse, tilKilde, ramme, indenfor, M, skaleret, auto, set visStr(v) { visStr = v; }, get kilde() { return kilde; }, get tabt() { return gl.isContextLost(); }, get himmelId() { return hId; }, nulstilTex() { R = null; } };
 })();
