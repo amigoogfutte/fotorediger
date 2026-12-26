@@ -12,6 +12,9 @@ Billedredigering til telefon og computer, leveret af din egen Home Assistant. Bi
 
 Originalen ændres aldrig. De seneste 12 redigeringer gemmes som kladder på enheden. Gemte billeder er højst 4096 punkter på den lange led.
 
+## Fra Fotografi
+Har du også [Fotografi](https://github.com/amigoogfutte/fotografi), åbner ✏️ under et billede originalen fra NAS'en direkte i Foto Rediger.
+
 ## Installation
 1. Markedsplads → tilføj `amigoogfutte/fotorediger` som integration, hent den, og genstart Home Assistant
 2. Indstillinger → Enheder og tjenester → Tilføj integration → **Foto Rediger**

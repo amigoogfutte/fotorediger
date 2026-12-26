@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
 const IK = {
@@ -30,7 +30,10 @@ const MIXF = [['Rød', 0], ['Orange', 30], ['Gul', 60], ['Grøn', 120], ['Turkis
 const std = k => SK[k][3] || 0;
 
 /* ---------- tilstand ---------- */
-let P = kopi(Motor.NUL), hist = [], hi = -1, aktiv = 'juster', del = { juster: 'loft', folk: 'hud' }, base = null, navn = 'billede', fil = null, pid = null, exif = null, lapper = [], masker = { himmel: [], motiv: [] }, egen = {}, før = false, V = { z: 1, x: 0, y: 0 }, penselTil = null, penS = 34, penLæg = 1, stregM = null, formNr = 0, mixNr = 0, kurveK = 'm', stemG = 0, billedNr = 0, klipbord = null;
+let P = kopi(Motor.NUL), hist = [], hi = -1, aktiv = 'juster', del = { juster: 'loft', folk: 'hud' }, base = null, navn = 'billede', fil = null, pid = null, exif = null, lapper = [], masker = { himmel: [], motiv: [] }, egen = {}, før = false, V = { z: 1, x: 0, y: 0 }, penselTil = null, penS = 34, penLæg = 1, stregM = null, formNr = 0, mixNr = 0, kurveK = 'm', stemG = 0, billedNr = 0, klipbord = null, startRot = 0, kildeId = null;
+// Åbnet inde i Fotografi: billedet kommer derfra, og Tilbage går dertil igen.
+const IND = window.parent !== window && location.hash === '#fra-fotografi';
+const tilFotografi = (t, o = {}) => parent.postMessage({ app: 'fotorediger', t, ...o }, location.origin);
 const scene = $('#scene'), gl = $('#gl');
 
 /* ---------- AI i baggrunden ---------- */
@@ -192,7 +195,7 @@ function viskPanel(u, i) {
 function skaerPanel(u, i) {
   const F = [['fri', 'Fri'], ['org', 'Original'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['2:3', '2:3'], ['9:16', '9:16'], ['5:4', '5:4'], ['4:3', '4:3'], ['3:2', '3:2'], ['16:9', '16:9']];
   for (const [f, t] of F) u.append(chip(t, P.fmt === f, () => { P.fmt = f; if (f !== 'fri') { const a = asp(f), [w, h] = Motor.ramme(P), r = a * h / w; P.rect = r > 1 ? { x: 0, y: (1 - 1 / r) / 2, w: 1, h: 1 / r } : { x: (1 - r) / 2, y: 0, w: r, h: 1 }; } gemTrin(); bygPanel(); tegnSnart(); }));
-  i.append(el('div', { class: 'ræk', style: 'padding:0 16px 4px' }, chip('Drej', false, drej90, 'drej'), chip('Spejl', P.fh, () => { P.fh ^= 1; P.vinkel = -P.vinkel; P.ph = -P.ph; if (P.rect) P.rect.x = 1 - P.rect.x - P.rect.w; gemTrin(); bygPanel(); tegnSnart(); }, 'spejl'), chip('Vend', P.fv, () => { P.fv ^= 1; P.vinkel = -P.vinkel; P.pv = -P.pv; if (P.rect) P.rect.y = 1 - P.rect.y - P.rect.h; gemTrin(); bygPanel(); tegnSnart(); }, 'spejlv'), el('button', { class: 'chip', style: 'margin-left:auto', onclick: () => { Object.assign(P, { rot: 0, fh: 0, fv: 0, vinkel: 0, pv: 0, ph: 0, rect: null, fmt: 'fri' }); gemTrin(); bygPanel(); tegnSnart(); } }, 'Nulstil')));
+  i.append(el('div', { class: 'ræk', style: 'padding:0 16px 4px' }, chip('Drej', false, drej90, 'drej'), chip('Spejl', P.fh, () => { P.fh ^= 1; P.vinkel = -P.vinkel; P.ph = -P.ph; if (P.rect) P.rect.x = 1 - P.rect.x - P.rect.w; gemTrin(); bygPanel(); tegnSnart(); }, 'spejl'), chip('Vend', P.fv, () => { P.fv ^= 1; P.vinkel = -P.vinkel; P.pv = -P.pv; if (P.rect) P.rect.y = 1 - P.rect.y - P.rect.h; gemTrin(); bygPanel(); tegnSnart(); }, 'spejlv'), el('button', { class: 'chip', style: 'margin-left:auto', onclick: () => { Object.assign(P, { rot: startRot, fh: 0, fv: 0, vinkel: 0, pv: 0, ph: 0, rect: null, fmt: 'fri' }); gemTrin(); bygPanel(); tegnSnart(); } }, 'Nulstil')));
   for (const k of ['vinkel', 'pv', 'ph']) i.append(skyder(k));
 }
 const asp = f => f === 'org' ? Motor.ramme(P)[0] / Motor.ramme(P)[1] : f.split(':').reduce((a, b) => a / b);
@@ -281,17 +284,29 @@ async function afkod(b) {
   for (const { s } of ud) try { const i = await prøv(new Blob([d.subarray(s)], { type: 'image/jpeg' })); if (!bedst || i.width > bedst.width) bedst = i; } catch { } if (bedst && bedst.width >= 600) return bedst; throw new Error('Filen kan ikke læses som billede');
 }
 async function hentExif(b) { // dato, sted og kamera følger med, når billedet gemmes
-  try { const d = new Uint8Array(await b.slice(0, 262144).arrayBuffer()); if (d[0] !== 0xFF || d[1] !== 0xD8) return null; let i = 2; while (i < d.length - 4 && d[i] === 0xFF) { const l = d[i + 2] << 8 | d[i + 3]; if (d[i + 1] === 0xE1 && String.fromCharCode(...d.subarray(i + 4, i + 8)) === 'Exif') { const e = d.slice(i, i + 2 + l), v = new DataView(e.buffer), t = 10, le = v.getUint16(t) === 0x4949, o = t + v.getUint32(t + 4, le), n = v.getUint16(o, le); for (let k = 0; k < n; k++) { const q = o + 2 + k * 12; if (v.getUint16(q, le) === 0x0112) v.setUint16(q + 8, 1, le); } v.setUint32(o + 2 + n * 12, 0, le); return e; } if (d[i + 1] === 0xDA) break; i += 2 + l; } } catch { } return null;
+  try {
+    const d = new Uint8Array(await b.slice(0, 262144).arrayBuffer());
+    if (d[0] === 0xFF && d[1] === 0xD8) { let i = 2; while (i < d.length - 4 && d[i] === 0xFF) { const l = d[i + 2] << 8 | d[i + 3]; if (d[i + 1] === 0xE1 && String.fromCharCode(...d.subarray(i + 4, i + 8)) === 'Exif') return retExif(d.slice(i + 10, i + 2 + l)); if (d[i + 1] === 0xDA) break; i += 2 + l; } return null; }
+    if (String.fromCharCode(...d.subarray(4, 8)) !== 'ftyp') return null;
+    const f = new Uint8Array(await b.arrayBuffer()); // HEIC: oplysningerne ligger et sted inde i filen
+    for (let i = 0; i < f.length - 14; i++) if (f[i] === 0x45 && f[i + 1] === 0x78 && f[i + 2] === 0x69 && f[i + 3] === 0x66 && !f[i + 4] && !f[i + 5] && ((f[i + 6] === 0x4D && f[i + 7] === 0x4D && f[i + 9] === 42) || (f[i + 6] === 0x49 && f[i + 7] === 0x49 && f[i + 8] === 42))) return retExif(f.slice(i + 6, i + 6 + 65000));
+  } catch { } return null;
+}
+function retExif(e) { // billedet er allerede vendt rigtigt, og den gamle miniature passer ikke længere
+  const v = new DataView(e.buffer, e.byteOffset, e.byteLength), le = v.getUint16(0) === 0x4949, STR = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8]; let slut = 8;
+  const gå = (o, først) => { if (!o || o + 2 > e.length) return; const n = v.getUint16(o, le); slut = Math.max(slut, o + 6 + n * 12); for (let k = 0; k < n; k++) { const q = o + 2 + k * 12, t = v.getUint16(q, le), l = (STR[v.getUint16(q + 2, le)] || 1) * v.getUint32(q + 4, le); if (l > 4) slut = Math.max(slut, v.getUint32(q + 8, le) + l); if (t === 0x0112 && først) v.setUint16(q + 8, 1, le); if (t === 0x8769 || t === 0x8825 || t === 0xA005) gå(v.getUint32(q + 8, le)); } if (først) v.setUint32(o + 2 + n * 12, 0, le); };
+  gå(v.getUint32(4, le), true); if (slut > e.length || slut > 65500) return null;
+  const ud = new Uint8Array(slut + 10); ud.set([0xFF, 0xE1, (slut + 8) >> 8, (slut + 8) & 255, 0x45, 0x78, 0x69, 0x66, 0, 0]); ud.set(e.subarray(0, slut), 10); return ud;
 }
 let glKlar = false; function startGl() { if (glKlar) return; Motor.init(gl); if ((navigator.deviceMemory || 8) <= 3) Motor.visStr = 1280; glKlar = true; gl.addEventListener('webglcontextlost', e => { e.preventDefault(); try { sessionStorage.fortsaet = pid || ''; } catch { } gemNu().finally(() => location.reload()); }); }
-async function åbn(b, n, projekt) {
+async function åbn(b, n, projekt, o = {}) {
   try {
     pilleStart('Åbner billedet'); const i = await afkod(b); startGl(); const k = Math.min(1, 4096 / Math.max(i.width, i.height), Math.sqrt(16.5e6 / (i.width * i.height))); base = el('canvas', { width: Math.round(i.width * k), height: Math.round(i.height * k) }); const x = base.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, base.width, base.height); x.drawImage(i, 0, 0, base.width, base.height); if (i.close) i.close();
-    billedNr++; for (const q in ai) delete ai[q]; fil = b; navn = (n || 'billede').replace(/\.[^.]+$/, ''); exif = await hentExif(b); lapper = []; masker = { himmel: [], motiv: [] }; brik = null; P = kopi(Motor.NUL); hist = []; hi = -1; før = false; V = { z: 1, x: 0, y: 0 }; Motor.sæt(base); pid = projekt ? projekt.id : Date.now();
+    billedNr++; for (const q in ai) delete ai[q]; fil = b; navn = (n || 'billede').replace(/\.[^.]+$/, ''); exif = await hentExif(b) || o.exif || projekt?.exif || null; startRot = projekt ? projekt.startRot || 0 : o.rot || 0; kildeId = projekt ? projekt.kildeId || null : o.kildeId || null; lapper = []; masker = { himmel: [], motiv: [] }; brik = null; P = kopi(Motor.NUL); P.rot = startRot; hist = []; hi = -1; før = false; V = { z: 1, x: 0, y: 0 }; Motor.sæt(base); pid = projekt ? projekt.id : o.pid || Date.now();
     if (projekt) { Object.assign(P, projekt.P); egen = projekt.egen || {}; for (const l of projekt.lapper || []) { const c = async q => { const m = await afkod(q), t = el('canvas', { width: m.width, height: m.height }); t.getContext('2d').drawImage(m, 0, 0); return t; }; lapper.push({ x: l.x, y: l.y, foer: await c(l.foer), efter: await c(l.efter) }); } const q = P.visk; P.visk = 0; lapTil(0, q); P.visk = q; } else egen = {};
     $('#start').hidden = true; $('#red').hidden = false; pilleStart(''); visFane('juster'); hist = [JSON.stringify(P)]; hi = 0; knapper();
-    if (projekt) { const mv = projekt.masker || {}; for (const m of ['himmel', 'motiv']) if (P.mv[m]) { await kræv(m); masker[m] = mv[m] || masker[m]; } await hentBehov(); maskInd(); } tegnSnart();
-  } catch (e) { console.error(e); pilleStart('Billedet kunne ikke åbnes: ' + e.message, 5000); }
+    if (projekt) { const mv = projekt.masker || {}; for (const m of ['himmel', 'motiv']) if (P.mv[m]) { await kræv(m); masker[m] = mv[m] || masker[m]; } await hentBehov(); maskInd(); } tegnSnart(); return true;
+  } catch (e) { console.error(e); if (IND) return false; pilleStart('Billedet kunne ikke åbnes: ' + e.message, 5000); }
 }
 function pilleStart(t, tid) { const k = $('#vaelg'); if (!$('#start').hidden) { k.textContent = t || 'Vælg billede'; k.disabled = !!t && !tid; if (tid) setTimeout(() => { k.textContent = 'Vælg billede'; }, tid); } else pille(t, null, false, tid); if (!t) { k.textContent = 'Vælg billede'; k.disabled = false; } }
 
@@ -305,10 +320,11 @@ async function gemNu() {
     const m = mål(), k = 320 / Math.max(m.w, m.h), t = el('canvas', { width: Math.max(1, Math.round(m.w * k)), height: Math.max(1, Math.round(m.h * k)) }); Motor.tegn(P, { w: t.width, h: t.height }); t.getContext('2d').drawImage(gl, 0, 0); tegnNu();
     const id = pid, L = []; for (const l of lapper.slice(0, P.visk)) L.push({ x: l.x, y: l.y, foer: l.fb ||= await tilBlob(l.foer, 'image/jpeg', .95), efter: l.eb ||= await tilBlob(l.efter, 'image/jpeg', .95) });
     const mk = {}; for (const n of ['himmel', 'motiv']) if (P.mv[n]) { mk[n] = []; mk[n][0] = masker[n][0]; mk[n][P.mv[n]] = masker[n][P.mv[n]]; }
-    await lager('readwrite', s => s.put({ id, tid: Date.now(), navn, fil, P: kopi(P), lapper: L, masker: mk, egen, lille: null, ikon: null, tn: t.toDataURL('image/jpeg', .8) })); const a = await lager('readonly', s => s.getAll()); a.sort((x, y) => y.tid - x.tid); for (const g of a.slice(12)) await lager('readwrite', s => s.delete(g.id));
+    await lager('readwrite', s => s.put({ id, tid: Date.now(), navn, fil, P: kopi(P), lapper: L, masker: mk, egen, startRot, kildeId, exif, tn: t.toDataURL('image/jpeg', .8) })); const a = await lager('readonly', s => s.getAll()); a.sort((x, y) => y.tid - x.tid); for (const g of a.slice(12)) await lager('readwrite', s => s.delete(g.id));
   } catch (e) { console.warn('kladde', e); }
 }
-async function visSeneste() { try { const a = (await lager('readonly', s => s.getAll())).sort((x, y) => y.tid - x.tid); $('#seneste').hidden = !a.length; $('#sliste').replaceChildren(...a.map(p => el('div', {}, el('img', { src: p.tn, alt: '' }), el('button', { class: 'aabn', 'aria-label': 'Åbn ' + p.navn, onclick: () => åbn(p.fil, p.navn, p) }), el('button', { class: 'slet', 'aria-label': 'Slet kladden', html: ik('luk', 18), onclick: () => ark('Slet kladden?', el('p', { style: 'margin:0' }, 'Redigeringen forsvinder. Dit originale foto bliver, hvor det er.'), el('button', { class: 'knap stor', onclick: async () => { await lager('readwrite', s => s.delete(p.id)); lukArk(); visSeneste(); } }, 'Slet kladden')) })))); return a; } catch { return []; } }
+const kladder = async () => { try { return (await lager('readonly', s => s.getAll())).sort((x, y) => y.tid - x.tid); } catch { return []; } };
+async function visSeneste() { try { const a = await kladder(); $('#seneste').hidden = !a.length; $('#sliste').replaceChildren(...a.map(p => el('div', {}, el('img', { src: p.tn, alt: '' }), el('button', { class: 'aabn', 'aria-label': 'Åbn ' + p.navn, onclick: () => åbn(p.fil, p.navn, p) }), el('button', { class: 'slet', 'aria-label': 'Slet kladden', html: ik('luk', 18), onclick: () => ark('Slet kladden?', el('p', { style: 'margin:0' }, 'Redigeringen forsvinder. Dit originale foto bliver, hvor det er.'), el('button', { class: 'knap stor', onclick: async () => { await lager('readwrite', s => s.delete(p.id)); lukArk(); visSeneste(); } }, 'Slet kladden')) })))); return a; } catch { return []; } }
 
 /* ---------- gem ---------- */
 function ark(t, ...b) { lukArk(); const a = el('div', { class: 'ark', role: 'dialog', 'aria-label': t }, el('header', {}, el('h2', {}, t), el('button', { style: 'width:44px;height:44px;display:grid;place-items:center', 'aria-label': 'Luk', html: ik('luk'), onclick: lukArk })), ...b); $('#arkplads').append(el('div', { class: 'arkbag', onclick: e => { if (e.target.classList.contains('arkbag')) lukArk(); } }, a)); return a; }
@@ -322,11 +338,11 @@ let gemStr = 4096, gemUrl = null; async function gemArk() {
 }
 function mereArk() {
   const k = (t, f, d) => el('button', { onclick: () => { lukArk(); f(); }, disabled: d || null }, t), G = ['rot', 'fh', 'fv', 'vinkel', 'pv', 'ph', 'rect', 'fmt', 'visk', 'mv', 'form'];
-  ark('Mere', el('div', { class: 'liste' }, k('Kopiér indstillinger', () => { klipbord = kopi(P); try { localStorage.klip = JSON.stringify(klipbord); } catch { } pille('Kopieret. Åbn et andet billede, og vælg Indsæt', null, false, 3000); }), k('Indsæt indstillinger', async () => { const q = kopi(klipbord); for (const g of G) delete q[g]; if (q.himmel && q.himmel.startsWith('egen')) q.himmel = ''; Object.assign(P, q); gemTrin(); bygPanel(); await hentBehov(); tegnSnart(); }, !klipbord), k('Nulstil alt', () => { lapTil(P.visk, 0); P = kopi(Motor.NUL); gemTrin(); maskInd(); bygPanel(); tegnSnart(); }), k('Åbn et andet billede', () => $('#fil').click())), el('p', { style: 'margin:0;color:var(--svag)' }, `Foto Rediger ${VERSION}. Billeder og AI bliver på din egen enhed.`));
+  ark('Mere', el('div', { class: 'liste' }, k('Kopiér indstillinger', () => { klipbord = kopi(P); try { localStorage.klip = JSON.stringify(klipbord); } catch { } pille('Kopieret. Åbn et andet billede, og vælg Indsæt', null, false, 3000); }), k('Indsæt indstillinger', async () => { const q = kopi(klipbord); for (const g of G) delete q[g]; if (q.himmel && q.himmel.startsWith('egen')) q.himmel = ''; Object.assign(P, q); gemTrin(); bygPanel(); await hentBehov(); tegnSnart(); }, !klipbord), k('Nulstil alt', () => { lapTil(P.visk, 0); P = kopi(Motor.NUL); P.rot = startRot; gemTrin(); maskInd(); bygPanel(); tegnSnart(); }), IND ? '' : k('Åbn et andet billede', () => $('#fil').click())), el('p', { style: 'margin:0;color:var(--svag)' }, `Foto Rediger ${VERSION}. Billeder og AI bliver på din egen enhed.`));
 }
 
 /* ---------- opstart ---------- */
-$('#top').append(el('button', { 'aria-label': 'Til forsiden', html: ik('hjem'), onclick: async () => { await gemNu(); $('#red').hidden = true; $('#start').hidden = false; base = null; visSeneste(); } }), el('div', { class: 'mid' }, el('button', { id: 'fort', 'aria-label': 'Fortryd', html: ik('fortryd'), onclick: () => gåTil(hi - 1) }), el('button', { id: 'gent', 'aria-label': 'Gentag', html: ik('gentag'), onclick: () => gåTil(hi + 1) }), el('button', { id: 'foer' }, 'Før')), el('button', { 'aria-label': 'Mere', html: ik('mere'), onclick: mereArk }), el('button', { id: 'gem', onclick: gemArk }, 'Gem'));
+$('#top').append(el('button', { 'aria-label': IND ? 'Tilbage til Fotografi' : 'Til forsiden', html: ik('hjem'), onclick: async () => { await gemNu(); if (IND) return tilFotografi('luk'); $('#red').hidden = true; $('#start').hidden = false; base = null; visSeneste(); } }), el('div', { class: 'mid' }, el('button', { id: 'fort', 'aria-label': 'Fortryd', html: ik('fortryd'), onclick: () => gåTil(hi - 1) }), el('button', { id: 'gent', 'aria-label': 'Gentag', html: ik('gentag'), onclick: () => gåTil(hi + 1) }), el('button', { id: 'foer' }, 'Før')), el('button', { 'aria-label': 'Mere', html: ik('mere'), onclick: mereArk }), el('button', { id: 'gem', onclick: gemArk }, 'Gem'));
 { const f = $('#foer'), s = v => { før = v; f.classList.toggle('til', v); tegnSnart(); }; f.addEventListener('pointerdown', () => s(true)); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) f.addEventListener(e, () => før && s(false)); f.addEventListener('contextmenu', e => e.preventDefault()); }
 FANER.forEach(([f, t]) => $('#faner').append(el('button', { 'data-f': f, onclick: () => visFane(f), html: ik(f) + `<span>${t}</span>` })));
 $('#vaelg').onclick = () => $('#fil').click(); $('#tag').onclick = () => $('#kamera').click(); $('#eks').onclick = async () => { const b = await (await fetch('eksempel.jpg')).blob(); åbn(b, 'eksempel.jpg'); };
@@ -337,5 +353,19 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].f
 addEventListener('keydown', e => { if (!base) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); gåTil(hi + (e.shiftKey ? 1 : -1)); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); gåTil(hi + 1); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); gemArk(); } else if (e.key === 'Escape') lukArk(); });
 new ResizeObserver(() => tegnSnart()).observe(scene); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', tegnSnart); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('visibilitychange', () => { if (document.hidden) gemNu(); else tegnSnart(); });
 try { klipbord = JSON.parse(localStorage.klip || 'null'); } catch { }
-visSeneste().then(a => { let f = null; try { f = sessionStorage.fortsaet; delete sessionStorage.fortsaet; } catch { } const p = f && a.find(q => String(q.id) === f); if (p) åbn(p.fil, p.navn, p); });
+if (IND) {
+  document.documentElement.dataset.t = 'dark'; $('#start').hidden = true; let førsteExif = null;
+  addEventListener('message', async e => {
+    const m = e.data; if (e.source !== parent || e.origin !== location.origin || !m || m.app !== 'fotografi') return;
+    if (m.t === 'gem') { await gemNu(); return tilFotografi('gemt'); } if (m.t !== 'billede') return;
+    document.documentElement.style.setProperty('--st', (m.top || 0) + 'px'); document.documentElement.style.setProperty('--sb', (m.bund || 0) + 'px');
+    const id = 'fotografi:' + m.id, o = { rot: m.kopi ? 0 : (m.rot || 0) / 90, kildeId: id, exif: førsteExif }, gl_ = m.ny ? null : (await kladder()).find(p => p.kildeId === id);
+    if (!m.kopi) o.exif = førsteExif = await hentExif(m.blob);
+    $('#red').hidden = true; if (!(gl_ && await åbn(gl_.fil, gl_.navn, gl_)) && !await åbn(m.blob, m.navn, null, o)) return tilFotografi('ulaeselig');
+    tilFotografi('aaben');
+    if (gl_ && kildeId === id && hist.length === 1 && pid === gl_.id) ark('Fortsæt redigeringen?', el('p', { style: 'margin:0' }, 'Du har arbejdet på billedet før.'), el('button', { class: 'knap stor', onclick: lukArk }, 'Fortsæt'), el('button', { class: 'knap', onclick: () => { lukArk(); åbn(m.blob, m.navn, null, { ...o, pid: gl_.id }); } }, 'Start forfra'));
+    else if (m.kopi) pille('Originalen kan ikke læses i denne browser. Du redigerer en udgave på højst 2048 punkter', null, false, 5000);
+  });
+  tilFotografi('klar');
+} else visSeneste().then(a => { let f = null; try { f = sessionStorage.fortsaet; delete sessionStorage.fortsaet; } catch { } const p = f && a.find(q => String(q.id) === f); if (p) åbn(p.fil, p.navn, p); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
