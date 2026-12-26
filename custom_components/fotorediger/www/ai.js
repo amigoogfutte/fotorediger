@@ -44,7 +44,7 @@ function pakUd(b) {
   ud.set(b.subarray(p), o); return ud;
 }
 
-const STR = {motiv: 1230572, dybde: 17366685, ansigt: 667699, ansigtfind: 160674};
+const STR = {motiv: 1230572, dybde: 17366685, ansigt: 667699, ansigtfind: 160674, himmel: 1188915};
 function model(navn) {
   if (!S[navn]) S[navn] = (async () => {
     await startOrt();
@@ -181,10 +181,20 @@ function ekstrem(a, w, h, r, stor) {
   for (let y = 0; y < h; y++) linje(a, y * w, 1, w, t); for (let x = 0; x < w; x++) linje(t, x, w, h, o); return o;
 }
 
+/* Himmel-genkenderen (U²-Net p trænet på himmel) afgør, OM der er himmel, og cirka hvor. En hvid mur, et loft eller et bord ligner
+   himmel i farve og ro, men ikke for den. De fine kanter og grenene klarer himmel() bagefter. */
+async function himmelnet(g) {
+  const s = await model('himmel'), N = 320, w = g.width, h = g.height;
+  const d = (await s.run({ ind: new ort.Tensor('float32', chw(helt(g, N), N, MEAN, STD), [1, 3, N, N]) })).ud.data; let k = 0, k2 = 0, mx = 0; for (const x of d) { if (x > .5) k++; if (x > .998) k2++; if (x > mx) mx = x; }
+  // er den helt sikker på det meste, tæller det halvsikre (fx en diset sø) ikke med; er alt halvsikkert (tåge mellem træer), gælder en blødere grænse
+  const andel = k / d.length, sikker = k2 > .45 * k, net = skaler(d, N, N, w, h); for (let i = 0; i < net.length; i++) net[i] = sikker ? ss(.90, .99, net[i]) : ss(.15, .75, net[i]);
+  return { net, sikker, findes: andel > .003 && mx > .8, andel, mx };
+}
+
 /* Himmel: langt væk + rolig flade + himmelfarve + hænger sammen med toppen.
    Hvor himlen er brudt af grene, "lukkes" grenene først, så himlen findes som én flade. Selve grenene skilles fra
    punkt for punkt i fuld opløsning på grafikchippen ud fra: E (gammel himmelfarve), F (hvor mørke grenene er) og gren (0..1). */
-function himmel(g, dyb) {
+function himmel(g, dyb, hn) {
   const w = g.width, h = g.height, n = w * h, C = kanaler(g), [R, G, B] = C, L = new Float32Array(n), U = Math.max(w, h);
   const ny = () => new Float32Array(n), tomt = () => ({ maske: ny(), andel: 0, spor: null });
   for (let i = 0; i < n; i++) L[i] = .3 * R[i] + .59 * G[i] + .11 * B[i];
@@ -196,6 +206,12 @@ function himmel(g, dyb) {
   const bag = boks(ekstrem(dyb, w, h, rg, false), w, h, rg);           // afstanden bag grenene: kun det fjerne kan være himmel
   const fjernt = ny(); for (let y = 0; y < h; y++) { const q = clamp(y / (h * .38), 0, 1), t1 = .34 - .21 * q, t2 = .20 - .13 * q; for (let x = 0; x < w; x++) fjernt[y * w + x] = ss(t1, t2, bag[y * w + x]); } // øverst må dybden gerne være usikker
   const grenAlt = ny(); for (let i = 0; i < n; i++) { grenAlt[i] = ss(.22, .42, eT[i]) * ss(.015, .05, mT[i]) * ss(.30, .5, KL[i]); gren[i] = grenAlt[i] * fjernt[i]; }
+  // "port": hvor genkenderen siger himmel (lidt bredere end dens egen kant), eller grene lige op ad den
+  const { net, sikker } = hn; if (!hn.findes) return tomt();
+  const port = ny(), nB = boks(ekstrem(net, w, h, Math.round(rg * .7), true), w, h, Math.max(2, rg >> 1)), nL = boks(boks(net, w, h, rg * 5), w, h, rg * 5);
+  for (let i = 0; i < n; i++) { const m = ss(.01, .10, nB[i]); gren[i] *= m; grenAlt[i] *= .25 + .75 * m; }   // vinduer i en facade ligner grene, men der er ingen himmel lige ved
+  const gB = boks(gren, w, h, rg);
+  for (let i = 0; i < n; i++) port[i] = Math.max(ss(.12, .5, nB[i]), ss(.30, .55, gB[i]) * ss(.02, .12, nL[i]));
   // tykke mørke ting (stammer, tage) er ikke grene
   const mørk = ny(); for (let i = 0; i < n; i++) mørk[i] = L[i] < KL[i] * .62 ? 1 : 0; const mT2 = boks(mørk, w, h, Math.max(2, Math.round(rg * .4))), massiv = ny(); for (let i = 0; i < n; i++) massiv[i] = ss(.80, .97, mT2[i]);
   const Z = C.map((c, k) => { const o = ny(); for (let i = 0; i < n; i++) o[i] = c[i] + (K[k][i] - c[i]) * gren[i] * (1 - massiv[i]); return o; }), ZL = ny(); for (let i = 0; i < n; i++) ZL[i] = .3 * Z[0][i] + .59 * Z[1][i] + .11 * Z[2][i];
@@ -205,8 +221,9 @@ function himmel(g, dyb) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, r = zR[i], gg = zG[i], b = zB[i];
     kol[i] = (1 - ss(.012, .055, gg - Math.max(r, b))) * (1 - .8 * ss(.05, .16, r - b) * ss(.55, .3, ZL[i]));
-    p[i] = kol[i] * ss(.20, .035, dyb[i]) * (.45 + .55 * ss(.075, .02, uro[i])) * ss(.98, .55, y / h) * (1 - massiv[i] * gren[i]);
-    if (p[i] > .62 && y < top) { frø[i] = 1; nf++; }
+    p[i] = kol[i] * ss(.20, .035, dyb[i]) * (.45 + .55 * ss(.075, .02, uro[i])) * ss(.98, .55, y / h) * (1 - massiv[i] * gren[i]) * port[i];
+    if (net[i] > .9) p[i] = Math.max(p[i], .8 * (sikker ? ss(.16, .08, gg - Math.max(r, b)) : ss(.45, .2, dyb[i]) * ss(.1, .5, kol[i])));
+    if (p[i] > .62 && (y < top || sikker && net[i] > .95)) { frø[i] = 1; nf++; }
   }
   let nr = 0, vR = 0; for (let i = 0; i < n; i++) if (frø[i]) { vR += zR[i] - zB[i]; nr++; } vR /= Math.max(1, nr);
   if (nf < w * top * .03) {                           // dybden tog fejl (fx nattehimmel): prøv med rolige blålige flader øverst
@@ -219,8 +236,9 @@ function himmel(g, dyb) {
   while (a < z) {
     const i = kø[a++], x = i % w;
     for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-      if (j < 0 || j >= n || set[j]) continue;
+      if (j < 0 || j >= n || set[j] || port[j] < .25) continue;
       const D = Math.abs(aR[i] - zR[j]) + Math.abs(aG[i] - zG[j]) + Math.abs(aB[i] - zB[j]), df = Math.abs(zR[i] - zR[j]) + Math.abs(zG[i] - zG[j]) + Math.abs(zB[i] - zB[j]), gr = gren[j];
+      if (sikker && net[j] > .9 && p[j] > .5) { set[j] = 1; kø[z++] = j; aR[j] = zR[j]; aG[j] = zG[j]; aB[j] = zB[j]; continue; }
       const tæt = D < .10 + .08 * gr && df < .06 + .04 * gr && kol[j] > .5 && dyb[j] < .85, sky = D < .30 && df < .10 && p[j] > .5 && dyb[j] < .07;
       if ((!tæt && !sky) || (gr > .4 && (massiv[j] > .5 || zR[j] - zB[j] > vR + .07))) {
         if (gr < .02 || dyb[j] > .85 || Math.abs(aR[i] - R[j]) + Math.abs(aG[i] - G[j]) + Math.abs(aB[i] - B[j]) > .13) continue;   // selve punktet ligner himmel helt ind til kanten
@@ -257,7 +275,7 @@ function himmel(g, dyb) {
     }
     ud[i] = al;
   }
-  const f = guidet(C, ud, w, h, Math.max(2, rk >> 1), 1e-4); for (let i = 0; i < n; i++) f[i] = ss(.10, .90, f[i]) * (1 - ss(.25, .45, eT[i]) * (1 - fjernt[i]) * ss(.5, .15, bred[i]) * ss(h * .15, h * .3, (i / w) | 0));
+  const f = guidet(C, ud, w, h, Math.max(2, rk >> 1), 1e-4); for (let i = 0; i < n; i++) f[i] = ss(.10, .90, f[i]) * (1 - ss(.25, .45, eT[i]) * (1 - fjernt[i]) * ss(.5, .15, bred[i]) * ss(h * .15, h * .3, (i / w) | 0)) * ss(.05, .3, port[i]);
   // 5. i grenene er masken selve fladen med blød nederste kant; grenene trækkes fra senere
   // fladen rækker lidt ind over stammer og figurer (de skilles fra på farven), men toner ud ned mod jorden
   const ok = ny(), hok = ny(); for (let i = 0; i < n; i++) { ok[i] = fjernt[i] * (1 - massiv[i]) * ss(.45, .7, L[i] / Math.max(.05, KL[i])) + 1e-4; hok[i] = ok[i] * hård[i]; }
@@ -447,7 +465,7 @@ self.onmessage = async e => {
     if (op === 'dybde' || op === 'himmel') {
       if (!gemt.dyb) gemt.dyb = await dybde(gemt.lille);
       if (op === 'dybde') { const m = u8(gemt.dyb); return post({ id, ok: 1, maske: m }, [m.buffer]); }
-      const r = himmel(gemt.lille, gemt.dyb), m = u8(r.maske); return post({ id, ok: 1, maske: m, andel: r.andel, spor: r.spor }, r.spor ? [m.buffer, r.spor.E.buffer, r.spor.F.buffer] : [m.buffer]);
+      const hn = await himmelnet(gemt.lille), r = himmel(gemt.lille, gemt.dyb, hn), m = u8(r.maske); return post({ id, ok: 1, maske: m, andel: r.andel, net: [hn.andel, hn.mx], spor: r.spor }, r.spor ? [m.buffer, r.spor.E.buffer, r.spor.F.buffer] : [m.buffer]);
     }
     if (op === 'ansigter') return post({ id, ok: 1, ansigter: await ansigter(gemt.stor) });
     throw new Error('Ukendt opgave');

@@ -198,7 +198,7 @@ const Motor = (() => {
   let visStr = 2048;
   function sæt(cv) { kilde = cv; kv++; sletR(R); R = null; if (lR) { sletR(lR); lR = null; } ryd(); }
   function ændret() { kv++; if (R) { sletR(R); R = null; } }
-  function ryd() { M.himmel = M.motiv = M.dybde = null; M.har = {}; M.andel = .3; M.himAndel = 0; M.sAvg = [.6, .7, .8]; M.ansigter = []; M.hudf = []; M.w = M.h = 0; M.ver++; if (M.tex) gl.deleteTexture(M.tex); M.tex = null; for (const k of ['F', 'G', 'E', 'Fo']) { if (M[k]) gl.deleteTexture(M[k]); M[k] = null; } M.farve = null; dispId = ''; }
+  function ryd() { M.himmel = M.motiv = M.dybde = null; M.har = {}; M.andel = .3; M.himAndel = M.himSum = 0; M.sAvg = [.6, .7, .8]; M.ansigter = []; M.hudf = []; M.w = M.h = 0; M.ver++; if (M.tex) gl.deleteTexture(M.tex); M.tex = null; for (const k of ['F', 'G', 'E', 'Fo']) { if (M[k]) gl.deleteTexture(M[k]); M[k] = null; } M.farve = null; dispId = ''; }
   function skaleret(cv, maks) { const k = Math.min(1, maks / Math.max(cv.width, cv.height)); if (k === 1) return cv; const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(cv.width * k)); c.height = Math.max(1, Math.round(cv.height * k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, c.width, c.height); return c; }
   function klar() { if (!R || R.kv !== kv) { sletR(R); const s = skaleret(kilde, visStr); R = lavR(s, s.width, s.height); } return R; }
 
@@ -213,7 +213,7 @@ const Motor = (() => {
     if (a) { // horisont + middelfarve af den gamle himmel
       const px = lilleData(); let r = 0, g = 0, bb = 0, s = 0; const ræk = new Float32Array(M.h);
       for (let y = 0; y < M.h; y++) { let t = 0; for (let x = 0; x < M.w; x++) { const v = a[y * M.w + x]; t += v; if (v > 128) { const X = Math.min(px.width - 1, x * px.width / M.w | 0), Y = Math.min(px.height - 1, y * px.height / M.h | 0), k = (Y * px.width + X) * 4; r += px.data[k]; g += px.data[k + 1]; bb += px.data[k + 2]; s++; } } ræk[y] = t / 255 / M.w; }
-      if (M.farve) M.sAvg = M.farve; else if (s) M.sAvg = [r / s / 255, g / s / 255, bb / s / 255]; let hb = .5; for (let y = M.h - 1; y >= 0; y--) if (ræk[y] > .10) { hb = (y + 1) / M.h; break; } M.hb = hb;
+      if (M.farve) M.sAvg = M.farve; else if (s) M.sAvg = [r / s / 255, g / s / 255, bb / s / 255]; M.himSum = 0; for (const t of ræk) M.himSum += t / M.h; let hb = .5; for (let y = M.h - 1; y >= 0; y--) if (ræk[y] > .10) { hb = (y + 1) / M.h; break; } M.hb = hb;
     }
     if (b && c) { let s = 0, k = 0; for (let i = 0; i < n; i += 3) if (b[i] > 200) { s += c[i]; k++; } M.sd = k ? s / k / 255 : .8; }
   }
@@ -313,7 +313,7 @@ const Motor = (() => {
   function kæde(P, r, før) {
     const W = r.W, Hh = r.H, lang = Math.max(W, Hh), px = [lang / 2048 / W * 1, lang / 2048 / Hh * 1], f = k => P[k] / 100;
     if (før) return r.src;
-    const nh = M.hudf.length, menn = nh && (P.hud || P.glans || P.ansLys || P.ojne || P.poser || P.taender || P.laeber), him = P.himmel && M.himmel && hTex && hId === P.himmel;
+    const nh = M.hudf.length, menn = nh && (P.hud || P.glans || P.ansLys || P.ojne || P.poser || P.taender || P.laeber), him = P.himmel && M.himmel && M.himSum > .002 && hTex && hId === P.himmel;
     const k1 = [r.kv, M.ver, P.stoj, menn ? [P.hud, P.glans, P.ansLys, P.ojne, P.poser, P.taender, P.laeber].join() : 0, him ? [P.mv.himmel, P.himmel, P.hH, P.hS, P.hX, P.hSpejl, P.hLys, P.hDis, P.hSlor, P.hTemp, P.hEv, P.hStop].join() : 0].join('|');
     let t1 = r.src;
     if (menn || him || P.stoj) {
@@ -360,7 +360,7 @@ const Motor = (() => {
   // "Ét tryk": effektens opskrift lægges oven i ens egne indstillinger, så begge dele kan ændres bagefter
   let opskrift = {}; function flet(P) {
     const e = P.eff && opskrift[P.eff]; if (!e) return P; const s = P.effS / 100, u = { ...P };
-    const a = M.sAvg, kold = !M.har.himmel ? 1 : !a || M.himAndel < .004 ? 0 : Math.min(1, Math.max(0, ((a[2] - a[0]) / Math.max(.05, ...a) + .05) / .11)), himF = kold, kF = M.har.himmel ? .45 + .55 * kold : 1;
+    const a = M.sAvg, kold = !M.har.himmel ? 1 : !a || M.himAndel < .004 ? 0 : Math.min(1, Math.max(0, ((a[2] - a[0]) / Math.max(.05, ...a) + .05) / .11)), himF = kold && .3 + .7 * kold, kF = M.har.himmel ? .45 + .55 * kold : 1;
     for (const k in e) { if (k === 'himD' && !P.himmel) { u.himD = Math.min(100, P.himD + e.himD * s * himF); continue; } if (k === 'koldv') { u.koldv = Math.min(100, P.koldv + e.koldv * s * kF); continue; } if (k === 'stem') { if (!P.stem) { u.stem = e.stem; u.stemS = (e.stemS || 60) * s; } continue; } if (k === 'stemS') continue; if (k === 'glodS') { if (!P.glod) u.glodS = e[k]; continue; } if (k === 'himD' && P.himmel) continue; if (k === 'slor' && (P.slor || (M.har.motiv && M.andel < .03) || M.andel > .8)) continue; if (k === 'loft') { u.loft = Math.max(P.loft, e.loft * Math.min(1, s * 1.25)); continue; } u[k] = Math.min(100, Math.max(-100, P[k] + e[k] * s)); }
     return u;
   }

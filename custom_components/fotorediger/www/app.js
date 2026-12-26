@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 Motor.opskrift = Object.fromEntries(Object.entries(EFFEKTER).map(([k, v]) => [k, v[1]]));
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
@@ -55,7 +55,7 @@ function kræv(n, stille) { // stille: hjælper en effekt, så det gør ikke nog
     if (!ai.klar) ai.klar = (async () => { const l = data(768), s = data(1600); ai.w = l.width; ai.h = l.height; await spørg({ op: 'nyt', nr, lille: l, stor: s }); })();
     await ai.klar; pille(TXT[n], null, true); const r = await spørg({ op: n }); if (nr !== billedNr) return null;
     if (n === 'ansigter') { Motor.ansigter(r.ansigter); pille(r.ansigter.length || stille ? '' : 'Jeg kan ikke finde et ansigt på billedet', null, false, 2600); }
-    else { if (n !== 'dybde') { masker[n][0] = r.maske; } if (n === 'himmel') Motor.spor(r.spor, ai.w, ai.h); Motor.maske(n, n === 'dybde' ? r.maske : masker[n][P.mv[n]] || r.maske, ai.w, ai.h); if (n === 'motiv') Motor.M.andel = r.andel; if (n === 'himmel') Motor.M.himAndel = r.andel; pille(stille ? '' : n === 'himmel' && r.andel < .004 ? 'Jeg kan ikke finde himlen. Mal den selv ind med Ret masken' : n === 'motiv' && r.andel < .004 ? 'Jeg kan ikke finde et tydeligt motiv. Prøv Afstand' : '', null, false, 4200); }
+    else { if (n !== 'dybde') { masker[n][0] = r.maske; } if (n === 'himmel') Motor.spor(r.spor, ai.w, ai.h); Motor.maske(n, n === 'dybde' ? r.maske : masker[n][P.mv[n]] || r.maske, ai.w, ai.h); if (n === 'motiv') Motor.M.andel = r.andel; if (n === 'himmel') Motor.M.himAndel = r.andel; pille(stille ? '' : n === 'himmel' && r.andel < .004 ? 'Jeg kan ikke se nogen himmel på billedet. Er der en, så mal den ind med Ret masken' : n === 'motiv' && r.andel < .004 ? 'Jeg kan ikke finde et tydeligt motiv. Prøv Afstand' : '', null, false, 4200); }
     tegnSnart(); return r;
   })().catch(e => { delete ai[n]; delete ai.klar; if (nr === billedNr) pille('Det gik ikke: ' + e.message, null, false, 5000); return null; });
 }
@@ -113,7 +113,7 @@ function brugt(ks) { return ks.some(k => k === 'mix' ? P.mix && P.mix.some(m => 
 function mærk() { document.querySelectorAll('#under button[data-d]').forEach(b => { const d = DELE[aktiv].find(x => x[0] === b.dataset.d); b.classList.toggle('brugt', brugt(d[2])); }); }
 
 /* ---------- panelet ---------- */
-function visFane(n) { aktiv = n; V = { z: 1, x: 0, y: 0 }; penselTil = n === 'visk' ? 'visk' : null; bygPanel(); $('#besk').hidden = n !== 'skaer'; if (n === 'visk') nyStreg(); tegnSnart(); document.querySelectorAll('#faner button').forEach(b => { const t = b.dataset.f === n; b.classList.toggle('til', t); b.setAttribute('aria-current', t); }); }
+function visFane(n) { aktiv = n; V = { z: 1, x: 0, y: 0 }; penselTil = n === 'visk' ? 'visk' : null; $('#pen').hidden = true; bygPanel(); $('#besk').hidden = n !== 'skaer'; if (n === 'visk') nyStreg(); tegnSnart(); document.querySelectorAll('#faner button').forEach(b => { const t = b.dataset.f === n; b.classList.toggle('til', t); b.setAttribute('aria-current', t); }); }
 function bygPanel() {
   const u = $('#under'), i = $('#ind'), ru = u.scrollLeft; u.replaceChildren(); i.replaceChildren(); i.scrollTop = 0; $('#form').hidden = true;
   if (DELE[aktiv]) {

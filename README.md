@@ -26,6 +26,7 @@ Har du også [Fotografi](https://github.com/amigoogfutte/fotografi), åbner ✏�
 - [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT)
 - [MiDaS small](https://github.com/isl-org/MiDaS) (MIT): afstand i billedet
 - [U²-Net p](https://github.com/xuebinqin/U-2-Net) (Apache 2.0): motiv
+- [Sky-Segmentation](https://github.com/xiongzhu666/Sky-Segmentation-and-Post-processing) (MIT, se `www/modeller/LICENS-himmel.txt`): kender forskel på himmel og fx en hvid mur
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe) ansigtsmodeller (Apache 2.0)
 - [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk) (SIL OFL 1.1)
 
