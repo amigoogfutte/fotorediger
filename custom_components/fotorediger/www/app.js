@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 Motor.opskrift = Object.fromEntries(Object.entries(EFFEKTER).map(([k, v]) => [k, v[1]]));
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
@@ -257,7 +257,7 @@ function beskVis(m) { const b = $('#besk'), r = Motor.felt(P), x = (m.S.width - 
 /* ---------- pensel ---------- */
 function nyStreg() { const k = Math.min(1, 1536 / Math.max(base.width, base.height)); stregM = { w: Math.round(base.width * k), h: Math.round(base.height * k), brugt: false }; stregM.a = new Uint8Array(stregM.w * stregM.h); stregM.lag = []; Motor.overlæg(stregM.a, stregM.w, stregM.h); knapper(); }
 // det røde er lag på lag: hver streg (og det, den fandt) kan fortrydes for sig
-function lagSaml(s) { const a = s.a.fill(0); for (const l of s.lag) for (let i = 0; i < a.length; i++) { const v = l.r ? Math.max(l.m[i], l.r[i]) : l.m[i]; if (v) a[i] = l.til ? Math.max(a[i], v) : Math.min(a[i], 255 - v); } s.brugt = s.lag.some(l => l.til); Motor.overlæg(a, s.w, s.h); knapper(); tegnSnart(); }
+function lagSaml(s) { const a = s.a.fill(0); for (const l of s.lag) for (let i = 0; i < a.length; i++) { const v = l.r ? l.r[i] : l.m[i]; if (v) a[i] = l.til ? Math.max(a[i], v) : Math.min(a[i], 255 - v); } s.brugt = s.lag.some(l => l.til); Motor.overlæg(a, s.w, s.h); knapper(); tegnSnart(); }
 function fortryd() { if (aktiv === 'visk' && stregM && stregM.lag.length && !fjern.i) { stregM.lag.pop(); lagSaml(stregM); return bygPanel(); } gåTil(hi - 1); }
 let heleTing = true, malQ = 0; function mal(a, b, m) { // a,b i kildekoordinater
   const visk = penselTil === 'visk', w = visk ? stregM.w : ai.w, h = visk ? stregM.h : ai.h, A = visk ? stregM.a : masker[penselTil][P.mv[penselTil]], [FW] = Motor.ramme(P), sk = m.felt.w * FW / (m.w * V.z), R = Math.max(1, penS / 2 * sk * (w / base.width)), x0 = a[0] * w, y0 = a[1] * h, x1 = b[0] * w, y1 = b[1] * h, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (R * .3))), blød = visk ? 1.2 : Math.max(1.5, R * .35), LM = visk && stregM.lag.length ? stregM.lag[stregM.lag.length - 1].m : null;
@@ -269,21 +269,31 @@ function pletter(s) { // sammenhængende røde pletter, hver med sin ramme; plet
   for (let i = 0; i < c.length; i++) if (c[i] === 1) { const k = [i], b = [1e9, 1e9, -1, -1]; c[i] = 2; while (k.length) { const j = k.pop(), x = j % W, y = j / W | 0; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); for (let e = -1; e < 2; e++) for (let f = -1; f < 2; f++) { const X = x + f, Y = y + e; if (X >= 0 && Y >= 0 && X < W && Y < H && c[Y * W + X] === 1) { c[Y * W + X] = 2; k.push(Y * W + X); } } } ud.push([b[0] * g, b[1] * g, Math.min(s.w - 1, b[2] * g + g - 1), Math.min(s.h - 1, b[3] * g + g - 1)]); }
   for (let i = 0; i < ud.length; i++) for (let j = i + 1; j < ud.length; j++) { const a = ud[i], b = ud[j], m = 24; if (a[0] - m < b[2] && b[0] - m < a[2] && a[1] - m < b[3] && b[1] - m < a[3]) { ud[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; ud.splice(j, 1); i = -1; break; } } return ud;
 }
+// smalle rester mellem to røde steder (en arm, en sko) tages med: de er næsten altid en del af det, der skal væk
+function lukHul(M, R) {
+  const { w, h } = M, voks = (t, v) => { const o = new Uint8Array(t.length), kør = (A, U, n, m, skr, trin) => { for (let j = 0; j < m; j++) { let l = -1e9; for (let i = 0; i < n; i++) { const p = j * skr + i * trin; if (A[p] === v) l = i; if (i - l <= R) U[p] = 1; } l = 1e9; for (let i = n - 1; i >= 0; i--) { const p = j * skr + i * trin; if (A[p] === v) l = i; if (l - i <= R) U[p] = 1; } } }; const b = new Uint8Array(t.length); kør(t, b, w, h, w, 1); if (v === 0) { for (let i = 0; i < b.length; i++) b[i] ^= 1; } const c = new Uint8Array(t.length); kør(b, c, h, w, 1, w); if (v === 0) { for (let i = 0; i < c.length; i++) o[i] = c[i] ^ 1; return o; } return c; };
+  const t = new Uint8Array(M.a.length); for (let i = 0; i < t.length; i++) t[i] = M.a[i] > 60 ? 1 : 0; const u = voks(t, 1), e = voks(u, 0); for (let i = 0; i < t.length; i++) if (e[i] && !t[i]) M.a[i] = 255;
+}
 async function fjern() {
   const s = stregM; if (!s || !s.brugt || fjern.i) return; fjern.i = true; $('#fjern').disabled = true; const nr = billedNr; let antal = 0, ur = 0;
   try {
-    pille('Fylder hullet ud', 0); await fangP; if (nr !== billedNr || stregM !== s) return; lapper.length = P.visk; const k = base.width / s.w, klaret = [], pl = pletter(s);
+    pille('Fylder hullet ud', 0); await fangP; if (nr !== billedNr || stregM !== s) return; lapper.length = P.visk; const k = base.width / s.w, klaret = [];
+    // er der visket ud tæt på før, laves hele området forfra: ellers bygger det nye videre på det gamle gæt
+    const nye = pletter(s), M = { w: s.w, h: s.h, a: s.a.slice() }, gl = new Set(), tæt = (r, z) => { const m = 36; return r[0] - m < z[2] && z[0] < r[2] + m && r[1] - m < z[3] && z[1] < r[3] + m; };
+    for (let igen = true; igen;) { igen = false; for (const l of lapper) if (l.hm && !gl.has(l) && [...nye, ...[...gl].map(z => z.hm.r)].some(r => tæt(r, l.hm.r))) { gl.add(l); igen = true; } }
+    for (const { hm } of gl) { const [a0, b0, a1, b1] = hm.r, W0 = a1 - a0 + 1; for (let y = b0; y <= b1; y++) for (let x = a0; x <= a1; x++) if (hm.a[(y - b0) * W0 + x - a0]) M.a[y * s.w + x] = 255; }
+    lukHul(M, Math.round(.008 * Math.max(s.w, s.h))); const pl = pletter(M);
     for (const [no, [x0, y0, x1, y1]] of pl.entries()) {
-      let n = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (s.a[y * s.w + x] > 60) n++; if (!n || klaret.some(q => q[0] <= x0 && q[1] <= y0 && q[2] >= x1 && q[3] >= y1)) continue;
+      let n = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (M.a[y * s.w + x] > 60) n++; if (!n || gl.size && !nye.some(r => r[0] <= x1 && x0 <= r[2] && r[1] <= y1 && y0 <= r[3]) && !nye.some(r => tæt(r, [x0, y0, x1, y1])) || klaret.some(q => q[0] <= x0 && q[1] <= y0 && q[2] >= x1 && q[3] >= y1)) continue;
       // udsnit: hullet og nok af omgivelserne til, at man kan se, hvad der hører til bagved
       const bw = x1 - x0 + 1, bh = y1 - y0 + 1, st = Math.max(bw, bh), sd = Math.max(1.8 * st, st + 150), uw = Math.min(s.w, Math.max(sd, bw * 1.3)), uh = Math.min(s.h, Math.max(sd, bh * 1.3)), ux = kl((x0 + x1 + 1 - uw) / 2, 0, s.w - uw), uy = kl((y0 + y1 + 1 - uh) / 2, 0, s.h - uh);
-      const X = Math.floor(ux * k), Y = Math.floor(uy * k), w = Math.min(base.width - X, Math.ceil(uw * k)), h = Math.min(base.height - Y, Math.ceil(uh * k)), g = Math.min(1, 2048 / Math.max(w, h)), w2 = Math.max(32, Math.round(w * g)), h2 = Math.max(32, Math.round(h * g));
+      const X = Math.floor(ux * k), Y = Math.floor(uy * k), w = Math.min(base.width - X, Math.ceil(uw * k)), h = Math.min(base.height - Y, Math.ceil(uh * k)), g = Math.min(1, 2800 / Math.max(w, h)), w2 = Math.max(32, Math.round(w * g)), h2 = Math.max(32, Math.round(h * g));
       const lav = (b, c) => { const e = el('canvas', { width: b, height: c }), x = e.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(base, X, Y, w, h, 0, 0, b, c); return [e, x, x.getImageData(0, 0, b, c)]; }, [c, cx, im] = lav(w2, h2);
       const mk = new Uint8Array(w2 * h2), rr = Math.max(1, Math.round(1.6 * k * g)); let kant = 0;
-      for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) if (s.a[Math.min(s.h - 1, ((y + .5) / g + Y) / k | 0) * s.w + Math.min(s.w - 1, ((x + .5) / g + X) / k | 0)] > 60) mk[y * w2 + x] = 1;
+      for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) if (M.a[Math.min(s.h - 1, ((y + .5) / g + Y) / k | 0) * s.w + Math.min(s.w - 1, ((x + .5) / g + X) / k | 0)] > 60) mk[y * w2 + x] = 1;
       { const t = new Uint8Array(mk.length); for (let y = 0; y < h2; y++) for (let x = 0, l = -1e9; x < w2; x++) { const i = y * w2 + x; if (mk[i]) l = x; if (x - l <= rr) t[i] = 1; } for (let y = 0; y < h2; y++) for (let x = w2 - 1, l = 1e9; x >= 0; x--) { const i = y * w2 + x; if (mk[i]) l = x; if (l - x <= rr) t[i] = 1; } for (let x = 0; x < w2; x++) { for (let y = 0, l = -1e9; y < h2; y++) { const i = y * w2 + x; if (t[i]) l = y; if (y - l <= rr) mk[i] = 1; } for (let y = h2 - 1, l = 1e9; y >= 0; y--) { const i = y * w2 + x; if (t[i]) l = y; if (l - y <= rr) mk[i] = 1; } } }
       let ud; aiHvil(); try {
-        const LG = st < 70 ? 256 : st < 200 ? 384 : 512, q = LG / Math.max(w, h), [, , lille] = lav(Math.max(64, Math.round(w * q / 16) * 16), Math.max(64, Math.round(h * q / 16) * 16));
+        const LG = st < 110 ? 256 : 384, q = LG / Math.max(w, h), [, , lille] = lav(Math.max(64, Math.round(w * q / 16) * 16), Math.max(64, Math.round(h * q / 16) * 16));
         // modellen kan ikke selv fortælle, hvor langt den er; linjen følger telefonens egen fart fra sidste gang
         fjern.ur = px => { let ms = 45; try { ms = +localStorage.viskFart || 45; } catch { } const t0 = Date.now(), tot = px / 1000 * ms; clearInterval(ur); const vis = () => pille(pl.length > 1 ? `Fylder ud (${no + 1} af ${pl.length})` : 'Fylder hullet ud', 1 - Math.exp(-1.9 * (Date.now() - t0) / tot)); vis(); ur = setInterval(vis, 200); fjern.slut = () => { clearInterval(ur); try { localStorage.viskFart = Math.round((Date.now() - t0) / px * 1000); } catch { } }; };
         ud = (await viskSpørg({ op: 'udfyld', im, lille, maske: mk })).data; fjern.slut?.();
@@ -294,7 +304,9 @@ async function fjern() {
       } finally { fjern.ur = null; }
       if (nr !== billedNr) return; if (ud) cx.putImageData(new ImageData(ud, w2, h2), 0, 0);
       const før_ = el('canvas', { width: w, height: h }), ef = el('canvas', { width: w, height: h }); før_.getContext('2d').drawImage(base, X, Y, w, h, 0, 0, w, h); const ex = ef.getContext('2d'); ex.drawImage(før_, 0, 0); ex.imageSmoothingQuality = 'high'; ex.drawImage(c, 0, 0, w, h);
-      lapper.push({ x: X, y: Y, foer: før_, efter: ef, hul: [x0 * k, y0 * k, x1 * k, y1 * k] }); base.getContext('2d').drawImage(ef, X, Y); antal++; klaret.push([ux, uy, ux + uw, uy + uh]);
+      const ha = [Math.floor(ux), Math.floor(uy), Math.min(s.w - 1, Math.ceil(ux + uw)), Math.min(s.h - 1, Math.ceil(uy + uh))]; let hr = [1e9, 1e9, -1, -1]; for (let y = ha[1]; y <= ha[3]; y++) for (let x = ha[0]; x <= ha[2]; x++) if (M.a[y * s.w + x] > 60) hr = [Math.min(hr[0], x), Math.min(hr[1], y), Math.max(hr[2], x), Math.max(hr[3], y)];
+      const hw = hr[2] - hr[0] + 1, hb = new Uint8Array(hw * (hr[3] - hr[1] + 1)); for (let y = hr[1]; y <= hr[3]; y++) for (let x = hr[0]; x <= hr[2]; x++) if (M.a[y * s.w + x] > 60) hb[(y - hr[1]) * hw + x - hr[0]] = 1;
+      lapper.push({ x: X, y: Y, foer: før_, efter: ef, hul: hr.map(z => z * k), hm: { r: hr, a: hb } }); base.getContext('2d').drawImage(ef, X, Y); antal++; klaret.push([ux, uy, ux + uw, uy + uh]);
     }
     P.visk += antal; antal = 0; Motor.ændret(); nyStreg(); gemTrin(); if (fjern.gammel) pille('Den nye visker kunne ikke hentes, så jeg brugte den gamle. Prøv igen med net.', null, false, 5000); else pille('');
   } catch (e) { P.visk += antal; Motor.ændret(); pille('Det gik ikke: ' + e.message, null, false, 4000); } finally { clearInterval(ur); fjern.i = fjern.gammel = false; if (aktiv === 'visk') bygPanel(); tegnSnart(); }
@@ -357,7 +369,7 @@ async function åbn(b, n, projekt, o = {}) {
   try {
     pilleStart('Åbner billedet'); const i = await afkod(b); startGl(); const k = Math.min(1, 4096 / Math.max(i.width, i.height), Math.sqrt(16.5e6 / (i.width * i.height))); base = el('canvas', { width: Math.round(i.width * k), height: Math.round(i.height * k) }); const x = base.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, base.width, base.height); x.drawImage(i, 0, 0, base.width, base.height); if (i.close) i.close();
     billedNr++; viskLuk(); for (const q in ai) delete ai[q]; fil = b; navn = (n || 'billede').replace(/\.[^.]+$/, ''); exif = await hentExif(b) || o.exif || projekt?.exif || null; startRot = projekt ? projekt.startRot || 0 : o.rot || 0; kildeId = projekt ? projekt.kildeId || null : o.kildeId || null; lapper = []; masker = { himmel: [], motiv: [] }; brik = null; P = kopi(Motor.NUL); P.rot = startRot; hist = []; hi = -1; før = false; V = { z: 1, x: 0, y: 0 }; Motor.sæt(base); pid = projekt ? projekt.id : o.pid || Date.now();
-    if (projekt) { Object.assign(P, projekt.P); egen = projekt.egen || {}; for (const l of projekt.lapper || []) { const c = async q => { const m = await afkod(q), t = el('canvas', { width: m.width, height: m.height }); t.getContext('2d').drawImage(m, 0, 0); return t; }; lapper.push({ x: l.x, y: l.y, foer: await c(l.foer), efter: await c(l.efter) }); } const q = P.visk; P.visk = 0; lapTil(0, q); P.visk = q; } else egen = {};
+    if (projekt) { Object.assign(P, projekt.P); egen = projekt.egen || {}; for (const l of projekt.lapper || []) { const c = async q => { const m = await afkod(q), t = el('canvas', { width: m.width, height: m.height }); t.getContext('2d').drawImage(m, 0, 0); return t; }; lapper.push({ x: l.x, y: l.y, foer: await c(l.foer), efter: await c(l.efter), hul: l.hul, hm: l.hm }); } const q = P.visk; P.visk = 0; lapTil(0, q); P.visk = q; } else egen = {};
     $('#start').hidden = true; $('#red').hidden = false; pilleStart(''); visFane('juster'); hist = [JSON.stringify(P)]; hi = 0; knapper();
     if (projekt) { const mv = projekt.masker || {}; for (const m of ['himmel', 'motiv']) if (P.mv[m]) { await kræv(m); masker[m] = mv[m] || masker[m]; } await hentBehov(); maskInd(); } tegnSnart(); return true;
   } catch (e) { console.error(e); if (IND && !indForside) return false; pilleStart('Billedet kunne ikke åbnes: ' + e.message, 5000); }
@@ -372,7 +384,7 @@ let gt = 0; function gemSnart() { clearTimeout(gt); gt = setTimeout(gemNu, 1400)
 async function gemNu() {
   clearTimeout(gt); if (!base || !fil || hist.length < 2) return; try {
     const m = mål(), k = 320 / Math.max(m.w, m.h), t = el('canvas', { width: Math.max(1, Math.round(m.w * k)), height: Math.max(1, Math.round(m.h * k)) }); Motor.tegn(P, { w: t.width, h: t.height }); t.getContext('2d').drawImage(gl, 0, 0); tegnNu();
-    const id = pid, L = []; for (const l of lapper.slice(0, P.visk)) L.push({ x: l.x, y: l.y, foer: l.fb ||= await tilBlob(l.foer, 'image/jpeg', .95), efter: l.eb ||= await tilBlob(l.efter, 'image/jpeg', .95) });
+    const id = pid, L = []; for (const l of lapper.slice(0, P.visk)) L.push({ x: l.x, y: l.y, hul: l.hul, hm: l.hm, foer: l.fb ||= await tilBlob(l.foer, 'image/jpeg', .95), efter: l.eb ||= await tilBlob(l.efter, 'image/jpeg', .95) });
     const mk = {}; for (const n of ['himmel', 'motiv']) if (P.mv[n]) { mk[n] = []; mk[n][0] = masker[n][0]; mk[n][P.mv[n]] = masker[n][P.mv[n]]; }
     await lager('readwrite', s => s.put({ id, tid: Date.now(), navn, fil, P: kopi(P), lapper: L, masker: mk, egen, startRot, kildeId, exif, tn: t.toDataURL('image/jpeg', .8) })); const a = await lager('readonly', s => s.getAll()); a.sort((x, y) => y.tid - x.tid); for (const g of a.slice(12)) await lager('readwrite', s => s.delete(g.id));
   } catch (e) { console.warn('kladde', e); }

@@ -1,6 +1,7 @@
 /* Viskeren: kører for sig selv, så dens hukommelse kan gives fri igen.
    "fang"   finder hele tingen ud fra en streg (MobileSAM)
-   "udfyld" finder på, hvad der er bagved (LaMa), og lægger billedets egen skarphed og korn på */
+   "udfyld" finder på, hvad der er bagved (LaMa), og syr det derefter sammen af ægte stykker af billedet (sy.wasm, kilde/sy.c),
+            så fliser, brosten og blade bliver skarpe i stedet for slørede */
 'use strict';
 importScripts('ai.js');
 const DELE = 3, UDSTR = 53389506; Object.assign(STR, { fang: 10979027, fangp: 4408754 });
@@ -23,7 +24,7 @@ function indre(P, w, h) { // punkter langt inde i stregen og spredt ud over den
   const gr = Math.max(.5, mx * .35), ryg = []; for (let i = 0; i < d.length; i++) if (d[i] >= mx * .6) ryg.push(i); // ryggen: midten af stregen. Fingeren er tit bredere end tingen
   for (let n = 0; n < 8; n++) { let b = gr, j = -1; for (let i = 0; i < d.length; i++) if (d[i] > b) { b = d[i]; j = i; } if (j < 0) break; const x = j % w, y = j / w | 0, r = Math.max(3, b * 1.7); pt.push([x, y]);
     for (let Y = Math.max(0, Math.floor(y - r)); Y <= Math.min(h - 1, y + r); Y++) for (let X = Math.max(0, Math.floor(x - r)); X <= Math.min(w - 1, x + r); X++) if ((X - x) ** 2 + (Y - y) ** 2 < r * r) d[Y * w + X] = 0; }
-  return { pt, ryg };
+  return { pt, ryg, bred: mx };
 }
 function øer(A, w, h, v) { // sammenhængende områder med værdien v
   const set_ = new Uint8Array(w * h), ud = []; for (let i = 0; i < A.length; i++) if (!set_[i] && (A[i] > .5) === v) { const k = [i]; set_[i] = 1; for (let n = 0; n < k.length; n++) { const j = k[n], x = j % w; for (const [q, ok] of [[j - 1, x > 0], [j + 1, x < w - 1], [j - w, j >= w], [j + w, j < w * (h - 1)]]) if (ok && !set_[q] && (A[q] > .5) === v) { set_[q] = 1; k.push(q); } } ud.push(k); } return ud;
@@ -31,7 +32,7 @@ function øer(A, w, h, v) { // sammenhængende områder med værdien v
 async function fang(S0, w0, h0) {
   const f = Math.max(1, Math.max(w0, h0) / 768), w = Math.round(w0 / f), h = Math.round(h0 / f), P = new Uint8Array(w * h); let nP = 0;
   for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) if (S0[y * w0 + x] > 60) P[Math.min(h - 1, y / f | 0) * w + Math.min(w - 1, x / f | 0)] = 1; for (const v of P) nP += v;
-  const { pt, ryg } = indre(P, w, h); if (!pt.length || !set) return null; const s = await fangModel('fangp'), k = 1024 / Math.max(w, h);
+  const { pt, ryg, bred } = indre(P, w, h); if (!pt.length || !set) return null; const s = await fangModel('fangp'), k = 1024 / Math.max(w, h);
   // modellen giver tre bud: lille, mellem, stor. Vælg det, der følger stregen bedst uden at være mange gange større end den
   const bud = async (pt, ryg, loft) => {
     const n = pt.length + 1, p = new Float32Array(n * 2), l = new Float32Array(n).fill(1); pt.forEach((q, i) => { p[i * 2] = q[0] * k; p[i * 2 + 1] = q[1] * k; }); l[n - 1] = -1;
@@ -46,7 +47,10 @@ async function fang(S0, w0, h0) {
   // er en del af stregen ikke kommet med (fx håret), så spørg om den for sig
   const rest = ryg.filter(i => !A[i]); if (rest.length > .1 * ryg.length) { const q = []; for (const [x, y] of pt) if (!A[y * w + x]) q.push([x, y]); if (!q.length) { const i = rest[rest.length >> 1]; q.push([i % w, i / w | 0]); } const b2 = await bud(q, rest, Math.max(b1.nA, nP * 1.5)); if (b2) A = A.map((v, i) => Math.max(v, b2.A[i])); }
   // luk sprækker, fjern løse prikker, fyld små huller, og giv lidt kant, så hår og skygger kommer med
-  for (let i = 0; i < P.length; i++) if (P[i]) A[i] = 1; const R = Math.max(2, Math.round(.006 * Math.max(w, h)));
+  // det røde følger tingens omrids, ikke fingeren: jo mindre der slettes af bord, trin og andre folk, jo mindre skal der gættes på.
+  // Kun dér, hvor stregen gik uden for alt, modellen fandt (fx en skygge), gælder selve stregen
+  const løs = ryg.filter(i => !A[i]); if (løs.length > .1 * ryg.length) for (const i of løs) { const x = i % w, y = i / w | 0, q = Math.ceil(bred); for (let Y = Math.max(0, y - q); Y <= Math.min(h - 1, y + q); Y++) for (let X = Math.max(0, x - q); X <= Math.min(w - 1, x + q); X++) if (P[Y * w + X] && (X - x) ** 2 + (Y - y) ** 2 <= bred * bred) A[Y * w + X] = 1; }
+  const R = Math.max(2, Math.round(.008 * Math.max(w, h)));
   A = ekstrem(ekstrem(A, w, h, R, true), w, h, R, false); let nA = 0; for (const v of A) nA += v;
   for (const o of øer(A, w, h, true)) if (o.length < .004 * nA && !o.some(i => P[i])) for (const i of o) A[i] = 0;
   for (const o of øer(A, w, h, false)) if (o.length < .012 * nA) for (const i of o) A[i] = 1;
@@ -76,30 +80,36 @@ async function udfyld(im, lille, maske) { // im: fuld størrelse, lille: samme u
   for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) B[i * 3 + c] = L[i] ? clamp(r[c * n + i] * 255, 0, 255) : Q[i * 3 + c];
   // modellen laver af og til små regnbuefarvede prikker: glat farven (ikke lyset) mellem steder, der er lige lyse
   for (let g = 0; g < 2; g++) { const N0 = B.slice(), ly = i => N0[i * 3] * .3 + N0[i * 3 + 1] * .59 + N0[i * 3 + 2] * .11; for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const i = y * w + q; if (!L[i]) continue; const l = ly(i); let s0 = 0, r0 = 0, b0 = 0; for (let e = -4; e <= 4; e += 2) for (let f = -4; f <= 4; f += 2) { const Y = clamp(y + e, 0, h - 1), X = clamp(q + f, 0, w - 1), j = Y * w + X, z = ly(j), t = 1 / (1 + ((z - l) / 14) ** 2); s0 += t; r0 += (N0[j * 3] - z) * t; b0 += (N0[j * 3 + 2] - z) * t; } const R = l + r0 / s0, U = l + b0 / s0; B[i * 3] = clamp(R, 0, 255); B[i * 3 + 2] = clamp(U, 0, 255); B[i * 3 + 1] = clamp((l - R * .3 - U * .11) / .59, 0, 255); } }
-  // modellen arbejder i lav opløsning. Find for hvert sted et lignende sted i billedet, og lån kun dets fine korn og struktur
-  const k = W / w, ky = H / h, nn = new Int32Array(n), co = new Float32Array(n).fill(1e9), PR = 3, fin = k > 1.08; for (let i = 0; i < n; i++) nn[i] = i;
-  if (fin) {
-    const D = ekstrem(L, w, h, PR + 1, true), gyld = new Uint8Array(n), kil = [], mål = []; for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const i = y * w + q; if (!D[i] && q >= PR && y >= PR && q < w - PR && y < h - PR) { gyld[i] = 1; kil.push(i); } if (L[i]) mål.push(i); }
-    if (kil.length > 50) {
-      let sd = 777; const rnd = m => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return (sd >> 8) % m; };
-      const dist = (i, j, b) => { const X = i % w, Y = i / w | 0, dx = j % w - X, dy = (j / w | 0) - Y; let t = (dx * dx + dy * dy * 2) * .012; for (let e = -PR; e <= PR; e++) { const yy = Y + e; if (yy < 0 || yy >= h) continue; for (let f = -PR; f <= PR; f++) { const xx = X + f; if (xx < 0 || xx >= w) continue; const p = (yy * w + xx) * 3, q = (j + e * w + f) * 3, a = B[p] - Q[q], b1 = B[p + 1] - Q[q + 1], c = B[p + 2] - Q[q + 2]; t += a * a + b1 * b1 + c * c; } if (t > b) return t; } return t; };
-      for (const i of mål) { nn[i] = kil[rnd(kil.length)]; co[i] = dist(i, nn[i], 1e18); }
-      for (let it = 0; it < 5; it++) { const frem = !(it & 1), d = frem ? -1 : 1; for (let t = 0; t < mål.length; t++) { const i = mål[frem ? t : mål.length - 1 - t], X = i % w, Y = i / w | 0; let b = co[i], q = nn[i];
-        const prøv = c => { if (c >= 0 && c < n && gyld[c] && c !== q) { const z = dist(i, c, b); if (z < b) { b = z; q = c; } } };
-        if (X + d >= 0 && X + d < w && L[i + d]) prøv(nn[i + d] - d); if (Y + d >= 0 && Y + d < h && L[i + d * w]) prøv(nn[i + d * w] - d * w);
-        for (let R = Math.max(w, h) >> 1; R >= 1; R >>= 1) prøv(clamp((q / w | 0) + rnd(2 * R + 1) - R, PR, h - PR - 1) * w + clamp(q % w + rnd(2 * R + 1) - R, PR, w - PR - 1)); co[i] = b; nn[i] = q; } }
-    }
+  // sy hullet sammen af ægte stykker: hvert punkt får en forskydning til et sted i billedet, der ligner modellens forslag
+  const k = W / w, ky = H / h; let oy = null, ox = null; if (k > .9) try { const m = await syModul(), e = m.exports; e.nulstil(); const pQ = e.tag(n * 12), pB = e.tag(n * 12), pL = e.tag(n), pY = e.tag(n * 4), pX = e.tag(n * 4), M = () => e.memory.buffer; new Float32Array(M(), pQ, n * 3).set(Q); new Float32Array(M(), pB, n * 3).set(B); const l = new Uint8Array(M(), pL, n); for (let i = 0; i < n; i++) l[i] = L[i] ? 1 : 0; if (e.sy(w, h, pQ, pB, pL, pY, pX, 45, 35, 1, .7, 14, 2) > 1) { oy = new Int32Array(M(), pY, n).slice(); ox = new Int32Array(M(), pX, n).slice(); } } catch (f) { console.warn('sy', f); }
+  const kopi = new Float32Array(3 * n), R = new Float32Array(3 * n), tryg = new Float32Array(n), ro = new Float32Array(n);
+  if (oy) {
+    for (let i = 0; i < n; i++) { const j = clamp((i / w | 0) + oy[i], 0, h - 1) * w + clamp(i % w + ox[i], 0, w - 1); for (let c = 0; c < 3; c++) kopi[i * 3 + c] = Q[j * 3 + c]; }
+    const kanal = (A, c) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = A[i * 3 + c]; return a; }, lb = new Float32Array(n), lk = new Float32Array(n), e2 = new Float32Array(n);
+    for (let c = 0; c < 3; c++) { // lys og farve i store træk fra modellen, alt det fine fra de ægte stykker
+      const b = kanal(B, c), q = kanal(kopi, c), d = b.map((x, i) => x - q[i]), g = gaus(d, w, h, 6), s = gaus(d.map((x, i) => g[i] - x), w, h, 2); for (let i = 0; i < n; i++) { R[i * 3 + c] = g[i]; lb[i] += b[i] / 3; lk[i] += (q[i] + g[i]) / 3; e2[i] += Math.abs(s[i]) / 3; } }
+    // hvor passer stykkerne? En revne på en rolig flade tæller meget, uro i blade gør ikke; kanter og ting overlades til modellen
+    const f0 = gaus(lk.map((x, i) => x - lb[i]), w, h, .8).map(Math.abs), bl = gaus(lb, w, h, 3), uro = gaus(lb.map((x, i) => (x - bl[i]) ** 2), w, h, 5), d1 = ekstrem(f0, w, h, 1, true), f1 = gaus(d1.map((x, i) => x / (4.5 + 1.5 * Math.sqrt(Math.max(0, uro[i])))), w, h, 2.2), f2 = gaus(ekstrem(e2, w, h, 1, true), w, h, 2.2);
+    for (let i = 0; i < n; i++) { const f = Math.max(f1[i] / .62, f2[i] / 7); tryg[i] = 1 - ss(.8, 1.35, f); ro[i] = clamp(1.5 - .55 * f, .2, .9); }
   }
-  // blød kant om hullet
-  const rb = Math.max(1, Math.round(k * .8)); let a = new Float32Array(W * H); for (let i = 0; i < a.length; i++) a[i] = maske[i] ? 1 : 0; a = boks(boks(a, W, H, rb), W, H, rb);
-  const ud = new Uint8ClampedArray(W * H * 4), C = new Float32Array(3), E = new Float32Array(3), I = im.data; let hs = 1;
-  for (let y = 0; y < H; y++) for (let q = 0; q < W; q++) {
-    const i = y * W + q; let al = Math.min(1, a[i] * 2); if (al < .004) continue; const u = (q + .5) / k - .5, v = (y + .5) / ky - .5; aflæs(B, w, h, u, v, C);
-    if (fin) { hs = (Math.imul(hs, 1664525) + 1013904223) | 0; const p1 = (hs >>> 8 & 1023) / 1024, p2 = (hs >>> 19 & 1023) / 1024, cx = clamp(Math.floor(u + p1), 0, w - 1), cy = clamp(Math.floor(v + p2), 0, h - 1), j = cy * w + cx, m = nn[j], X = Math.round(q + (m % w - cx) * k), Y = Math.round(y + ((m / w | 0) - cy) * ky);
-      if (X >= 0 && Y >= 0 && X < W && Y < H && !maske[Y * W + X]) { aflæs(Q, w, h, (X + .5) / k - .5, (Y + .5) / ky - .5, E); const g = L[j] ? Math.exp(-Math.max(0, co[j] / 147 - 60) / 500) : 1, o = (Y * W + X) * 4; for (let c = 0; c < 3; c++) C[c] += clamp(I[o + c] - E[c], -90, 90) * g; } }
+  // blød kant om hullet, regnet i modellens størrelse for at spare hukommelse
+  const kant = gaus(L0, w, h, .7), ud = new Uint8ClampedArray(W * H * 4), C = new Float32Array(3), E = new Float32Array(3), U = new Float32Array(3), I = im.data;
+  for (let y = 0; y < H; y++) { const v = (y + .5) / ky - .5, y0 = Math.floor(v), b = v - y0, ya = clamp(y0, 0, h - 1) * w, yb = clamp(y0 + 1, 0, h - 1) * w; for (let q = 0; q < W; q++) {
+    const u = (q + .5) / k - .5, x0 = Math.floor(u), a = u - x0, xa = clamp(x0, 0, w - 1), xb = clamp(x0 + 1, 0, w - 1), i = y * W + q, N = [ya + xa, ya + xb, yb + xa, yb + xb]; if (!L[N[0]] && !L[N[1]] && !L[N[2]] && !L[N[3]]) continue;
+    const g0 = (1 - a) * (1 - b), g1 = a * (1 - b), g2 = (1 - a) * b, g3 = a * b, al = maske[i] ? 1 : Math.min(1, 1.9 * (kant[N[0]] * g0 + kant[N[1]] * g1 + kant[N[2]] * g2 + kant[N[3]] * g3)); if (al < .004) continue;
+    const t = oy ? tryg[N[0]] * g0 + tryg[N[1]] * g1 + tryg[N[2]] * g2 + tryg[N[3]] * g3 : 0; C[0] = C[1] = C[2] = 0; U[0] = U[1] = U[2] = 0;
+    if (oy) for (let p = 0; p < 4; p++) { const g = p === 0 ? g0 : p === 1 ? g1 : p === 2 ? g2 : g3, j = N[p]; if (!g) continue; const o = (clamp(Math.round(y + oy[j] * ky), 0, H - 1) * W + clamp(Math.round(q + ox[j] * k), 0, W - 1)) * 4; U[0] += I[o] * g; U[1] += I[o + 1] * g; U[2] += I[o + 2] * g; }
+    if (t > .004) { aflæs(R, w, h, u, v, E); for (let c = 0; c < 3; c++) C[c] += (U[c] + E[c]) * t; }
+    if (t < .996) { aflæs(B, w, h, u, v, E); for (let c = 0; c < 3; c++) C[c] += E[c] * (1 - t); if (oy) { const z = (ro[N[0]] * g0 + ro[N[1]] * g1 + ro[N[2]] * g2 + ro[N[3]] * g3) * (1 - t); aflæs(kopi, w, h, u, v, E); for (let c = 0; c < 3; c++) C[c] += clamp(U[c] - E[c], -22, 22) * z; } }
     ud[i * 4] = C[0]; ud[i * 4 + 1] = C[1]; ud[i * 4 + 2] = C[2]; ud[i * 4 + 3] = al * 255 + .5;
-  }
+  } }
   return ud;
+}
+let syM = null; const syModul = () => syM ||= fetch('sy.wasm').then(r => { if (!r.ok) throw new Error('sy.wasm mangler'); return r.arrayBuffer(); }).then(b => WebAssembly.instantiate(b)).then(r => r.instance).catch(e => { syM = null; throw e; });
+function gaus(a, w, h, s) { // rigtig gaussisk sløring af én kanal
+  const r = Math.max(1, Math.ceil(s * 2.6)), g = []; let t = 0; for (let i = -r; i <= r; i++) { g.push(Math.exp(-i * i / (2 * s * s))); t += g[i + r]; } for (let i = 0; i < g.length; i++) g[i] /= t; const b = new Float32Array(w * h), c = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let z = 0; for (let i = -r; i <= r; i++) z += a[y * w + clamp(x + i, 0, w - 1)] * g[i + r]; b[y * w + x] = z; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let z = 0; for (let i = -r; i <= r; i++) z += b[clamp(y + i, 0, h - 1) * w + x] * g[i + r]; c[y * w + x] = z; } return c;
 }
 
 let kø = Promise.resolve();
