@@ -17,7 +17,7 @@ function startOrt() {
   return ortKlar;
 }
 
-async function hent(url, navn, total) {
+async function hent(url, navn, total, fra = 0) {
   const r = await fetch(url);
   if (!r.ok) throw new Error('Kunne ikke hente ' + url);
   if (!r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
@@ -25,7 +25,7 @@ async function hent(url, navn, total) {
   for (;;) {
     const { done, value } = await rd.read(); if (done) break;
     dele.push(value); n += value.length;
-    if (total) post({ type: 'hentning', navn, andel: Math.min(1, n / total) });
+    if (total) post({ type: 'hentning', navn, andel: Math.min(1, (fra + n) / total) });
   }
   const ud = new Uint8Array(n); let o = 0; for (const d of dele) { ud.set(d, o); o += d.length; }
   return ud;

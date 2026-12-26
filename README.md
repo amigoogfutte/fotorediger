@@ -6,7 +6,7 @@ Billedredigering til telefon og computer, leveret af din egen Home Assistant. Bi
 - **Himmel:** 10 egne himmelbilleder eller dit eget foto, med tilpasning af landskabets lys
 - **Folk:** hud, ansigt, øjne, mund og form
 - **Slør:** bag motivet eller efter afstand
-- **Visk ud:** mal over det, der skal væk
+- **Visk ud:** mal en streg over det, der skal væk. Appen finder selv resten af tingen og finder på, hvad der er bagved. Hentes første gang (ca. 70 MB)
 - **Ét tryk:** 10 egne effekter (Julelys, Vinteraften, Byens lys, Solstrejf, Flot portræt m.fl.), der retter fladt lys og lægger stemning på. Vises på dit eget foto
 - **Stemning:** 24 egne farvestemninger
 - **Lys og glød:** varme lamper, glød om lyset, kølige skygger og dybere himmel
@@ -24,6 +24,8 @@ Har du også [Fotografi](https://github.com/amigoogfutte/fotografi), åbner ✏�
 
 ## Tredjepart
 - [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT)
+- [LaMa](https://github.com/advimman/lama) (Apache 2.0): fylder ud, hvor noget er visket væk
+- [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (Apache 2.0): finder hele tingen ud fra en streg. Licens: `www/modeller/LICENS-apache.txt`
 - [MiDaS small](https://github.com/isl-org/MiDaS) (MIT): afstand i billedet
 - [U²-Net p](https://github.com/xuebinqin/U-2-Net) (Apache 2.0): motiv
 - [Sky-Segmentation](https://github.com/xiongzhu666/Sky-Segmentation-and-Post-processing) (MIT, se `www/modeller/LICENS-himmel.txt`): kender forskel på himmel og fx en hvid mur
