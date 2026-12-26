@@ -33,7 +33,7 @@ const Motor = (() => {
       for(int i=-7;i<=7;i++){float f=float(i)/7.;float w=exp(-f*f*2.);a+=texture(T,uv+d*f)*w;b+=texture(U,uv+d*f)*w;n+=w;}o=a/n;q=b/n;}`,
     sab: `uniform sampler2D T,U;layout(location=0)out vec4 o;layout(location=1)out vec4 q;void main(){vec3 m=texture(T,uv).rgb,v=max(texture(U,uv).rgb-m*m,0.);vec3 a=v/(v+.0022);o=vec4(a,1.);q=vec4(m*(1.-a),1.);}`,
     // --- trin 1: støj, hud, ansigt og himmel lægges ind i originalen
-    trin1: `uniform sampler2D T,M,F,G,A,B,S;uniform vec2 px;uniform float stoj,hud,glans,ansLys,ojne,poser,taender,laeber;uniform vec3 hudf[3];uniform int nh;
+    trin1: `uniform sampler2D T,M,F,G,A,B,S,HE,HF;uniform float hSpor,hMalt;uniform vec2 px;uniform float stoj,hud,glans,ansLys,ojne,poser,taender,laeber;uniform vec3 hudf[3];uniform int nh;
       uniform float hstop,himmel,hLys,hDis,hSlor,hEv,hTemp,hb;uniform vec4 hk;uniform vec3 hAvg,sAvg,hHor;out vec4 o;
       vec2 cbcr(vec3 c){float l=lum(c);return vec2(c.b-l,c.r-l);}
       void main(){vec3 c=texture(T,uv).rgb;vec4 m=texture(M,uv),f=texture(F,uv),g=texture(G,uv);
@@ -55,13 +55,14 @@ const Motor = (() => {
           if(taender>0.){float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float w=f.g*taender*smoothstep(.62,.30,(mx-mn)/max(.01,mx))*smoothstep(.22,.45,mx);float l=lum(c);c=mix(c,clamp(mix(c,vec3(l),.62)*1.10+.01,0.,1.),w);}
           if(laeber>0.){float w=f.b*laeber;float l=lum(c);c=mix(c,clamp(l*.93+(c-l)*1.5+vec3(.035,-.015,.0),0.,1.),w*.8);}
         }
-        if(himmel>.5){float a=m.r;if(hstop<1.)a*=1.-smoothstep(hstop-.004,hstop+.004,uv.y);vec2 s=vec2((uv.x-.5)*hk.x+.5+hk.z,1.-(hb-uv.y)*hk.y+hk.w);s.x=abs(mod(s.x+1.,2.)-1.);s.x=clamp(s.x,.002,.998);
+        if(himmel>.5){float a=m.r;if(hstop<1.)a*=1.-smoothstep(hstop-.004,hstop+.004,uv.y);
+          vec3 gl0=sAvg;float gg=0.;if(hSpor>.5){vec3 E=texture(HE,uv).rgb;vec4 q4=texture(HF,uv);gg=mix(q4.g,max(q4.g,q4.b),hMalt);vec3 fo=vec3(q4.r),dd=E-fo;float tt=dot(c-fo,dd)/max(dot(dd,dd),.001);float ov=length(c-(fo+tt*dd));gl0=mix(sAvg,E,.85);a*=mix(1.,clamp((tt-.06)/.80,0.,1.)*(1.-smoothstep(.10,.22,ov)),gg);}vec2 s=vec2((uv.x-.5)*hk.x+.5+hk.z,1.-(hb-uv.y)*hk.y+hk.w);s.x=abs(mod(s.x+1.,2.)-1.);s.x=clamp(s.x,.002,.998);
           vec2 sy=vec2(s.x,clamp(s.y,.002,.998));vec3 sk=textureLod(S,sy,hSlor*4.5).rgb;
           float ned=smoothstep(.32,.0,hb-uv.y);sk=mix(sk,hHor,ned*hDis*.85);
           sk*=exp2(hEv);sk*=mix(vec3(1.),vec3(1.16,1.,.80),hTemp);
-          vec3 fg=c;{float naerh=max(a,max(max(texture(M,uv+vec2(px.x,0.)*2.5).r,texture(M,uv-vec2(px.x,0.)*2.5).r),max(texture(M,uv+vec2(0.,px.y)*2.5).r,texture(M,uv-vec2(0.,px.y)*2.5).r)));float k=smoothstep(.05,.6,naerh)*(1.-smoothstep(.985,1.,a));vec3 ren=clamp((c-a*sAvg)/max(1.-a,.12),0.,1.);float lig=exp(-dot(c-sAvg,c-sAvg)*9.);ren*=1.-.55*lig;fg=mix(c,ren,k*.9);}vec3 forh=clamp(hAvg/max(sAvg,vec3(.04)),vec3(.12),vec3(2.2));float gl=lum(forh);vec3 ton=forh/max(.05,gl);
+          vec3 fg=c;{float naerh=max(a,max(max(texture(M,uv+vec2(px.x,0.)*2.5).r,texture(M,uv-vec2(px.x,0.)*2.5).r),max(texture(M,uv+vec2(0.,px.y)*2.5).r,texture(M,uv-vec2(0.,px.y)*2.5).r)));float k=smoothstep(.05,.6,naerh)*(1.-smoothstep(.985,1.,a));k=max(k,gg*smoothstep(.01,.08,a));vec3 ren=clamp((c-a*gl0)/max(1.-a,.12),0.,1.);float lig=exp(-dot(c-gl0,c-gl0)*9.);ren*=1.-.55*lig*(1.-gg*.6);fg=mix(c,ren,k*.9);}vec3 forh=clamp(hAvg/max(sAvg,vec3(.04)),vec3(.12),vec3(2.2));float gl=lum(forh);vec3 ton=forh/max(.05,gl);
           float ev=log2(clamp(gl,.16,1.7));vec3 r=pow(max(fg,0.),vec3(2.2));r*=mix(vec3(1.),pow(ton,vec3(1.5)),hLys*.85)*exp2(ev*1.45*hLys);r=pow(r,vec3(1./2.2));
-          float dyb=m.b;r=mix(r,hHor,hDis*.55*smoothstep(.22,.0,dyb)*(1.-a));
+          float dyb=m.b;r=mix(r,hHor,hDis*.55*smoothstep(.22,.0,dyb)*(1.-a)*(1.-.9*gg*m.r));
           c=mix(r,sk,a);}
         o=vec4(clamp(c,0.,1.),1.);}`,
     // --- lys og farver
@@ -182,12 +183,14 @@ const Motor = (() => {
   let visStr = 2048;
   function sæt(cv) { kilde = cv; kv++; sletR(R); R = null; ryd(); }
   function ændret() { kv++; if (R) { sletR(R); R = null; } }
-  function ryd() { M.himmel = M.motiv = M.dybde = null; M.har = {}; M.ansigter = []; M.hudf = []; M.w = M.h = 0; M.ver++; if (M.tex) gl.deleteTexture(M.tex); M.tex = null; for (const k of ['F', 'G']) { if (M[k]) gl.deleteTexture(M[k]); M[k] = null; } dispId = ''; }
+  function ryd() { M.himmel = M.motiv = M.dybde = null; M.har = {}; M.ansigter = []; M.hudf = []; M.w = M.h = 0; M.ver++; if (M.tex) gl.deleteTexture(M.tex); M.tex = null; for (const k of ['F', 'G', 'E', 'Fo']) { if (M[k]) gl.deleteTexture(M[k]); M[k] = null; } M.farve = null; dispId = ''; }
   function skaleret(cv, maks) { const k = Math.min(1, maks / Math.max(cv.width, cv.height)); if (k === 1) return cv; const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(cv.width * k)); c.height = Math.max(1, Math.round(cv.height * k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, c.width, c.height); return c; }
   function klar() { if (!R || R.kv !== kv) { sletR(R); const s = skaleret(kilde, visStr); R = lavR(s, s.width, s.height); } return R; }
 
   /* ---- masker ---- */
   function maske(n, a, w, h) { M[n] = a; M.w = w; M.h = h; M.har[n] = true; pak(); }
+  // gammel himmelfarve og grenenes mørke, så himlen kan skilles fra grenene i fuld opløsning
+  function spor(s, w, h) { for (const k of ['E', 'Fo']) if (M[k]) { gl.deleteTexture(M[k]); M[k] = null; } M.farve = null; if (s) { M.E = tekst(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, s.E); M.Fo = tekst(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, s.F); M.farve = s.farve; } }
   function pak() {
     const n = M.w * M.h, d = new Uint8Array(n * 4), a = M.himmel, b = M.motiv, c = M.dybde;
     for (let i = 0; i < n; i++) { if (a) d[i * 4] = a[i]; if (b) d[i * 4 + 1] = b[i]; d[i * 4 + 2] = c ? c[i] : 128; }
@@ -195,7 +198,7 @@ const Motor = (() => {
     if (a) { // horisont + middelfarve af den gamle himmel
       const px = lilleData(); let r = 0, g = 0, bb = 0, s = 0; const ræk = new Float32Array(M.h);
       for (let y = 0; y < M.h; y++) { let t = 0; for (let x = 0; x < M.w; x++) { const v = a[y * M.w + x]; t += v; if (v > 128) { const X = Math.min(px.width - 1, x * px.width / M.w | 0), Y = Math.min(px.height - 1, y * px.height / M.h | 0), k = (Y * px.width + X) * 4; r += px.data[k]; g += px.data[k + 1]; bb += px.data[k + 2]; s++; } } ræk[y] = t / 255 / M.w; }
-      if (s) M.sAvg = [r / s / 255, g / s / 255, bb / s / 255]; let hb = .5; for (let y = M.h - 1; y >= 0; y--) if (ræk[y] > .10) { hb = (y + 1) / M.h; break; } M.hb = hb;
+      if (M.farve) M.sAvg = M.farve; else if (s) M.sAvg = [r / s / 255, g / s / 255, bb / s / 255]; let hb = .5; for (let y = M.h - 1; y >= 0; y--) if (ræk[y] > .10) { hb = (y + 1) / M.h; break; } M.hb = hb;
     }
     if (b && c) { let s = 0, k = 0; for (let i = 0; i < n; i += 3) if (b[i] > 200) { s += c[i]; k++; } M.sd = k ? s / k / 255 : .8; }
   }
@@ -295,7 +298,7 @@ const Motor = (() => {
     const W = r.W, Hh = r.H, lang = Math.max(W, Hh), px = [lang / 2048 / W * 1, lang / 2048 / Hh * 1], f = k => P[k] / 100;
     if (før) return r.src;
     const nh = M.hudf.length, menn = nh && (P.hud || P.glans || P.ansLys || P.ojne || P.poser || P.taender || P.laeber), him = P.himmel && M.himmel && hTex && hId === P.himmel;
-    const k1 = [r.kv, M.ver, P.stoj, menn ? [P.hud, P.glans, P.ansLys, P.ojne, P.poser, P.taender, P.laeber].join() : 0, him ? [P.himmel, P.hH, P.hS, P.hX, P.hSpejl, P.hLys, P.hDis, P.hSlor, P.hTemp, P.hEv, P.hStop].join() : 0].join('|');
+    const k1 = [r.kv, M.ver, P.stoj, menn ? [P.hud, P.glans, P.ansLys, P.ojne, P.poser, P.taender, P.laeber].join() : 0, him ? [P.mv.himmel, P.himmel, P.hH, P.hS, P.hX, P.hSpejl, P.hLys, P.hDis, P.hSlor, P.hTemp, P.hEv, P.hStop].join() : 0].join('|');
     let t1 = r.src;
     if (menn || him || P.stoj) {
       if (!r.a) r.a = mål(W, Hh);
@@ -306,7 +309,7 @@ const Motor = (() => {
         let hk = [1, 1, 0, 0], ia = [.5, .5, .5], ho = [.5, .5, .5];
         if (him) { const zoom = Math.pow(2, -P.hS / 60), aspB = W / Hh, hb = M.hb * (1 - P.hStop / 100), dækH = Math.max(.12, hb); // himlen fylder bredden, men altid nok højde
           let sx = zoom, sy = sx / aspB * hInfo.asp; if (sy * dækH > 1) { const q = 1 / (sy * dækH); sx *= q; sy *= q; } hk = [sx * (P.hSpejl ? -1 : 1), sy, P.hX / 100 * .5, P.hH / 100 * .45]; ia = hInfo.avg; ho = hInfo.hor; }
-        kør('trin1', r.a, { T: r.src, M: M.tex, F: M.F, G: M.G, A: r.s2 && r.s2.t[0], B: r.s2 && r.s2.t[1], S: hTex, px, stoj: f('stoj'), nh: menn ? nh : 0, hudf: hv, hud: f('hud'), glans: f('glans'), ansLys: f('ansLys'), ojne: f('ojne'), poser: f('poser'), taender: f('taender'), laeber: f('laeber'), hstop: P.hStop ? M.hb * (1 - P.hStop / 100) : 2, himmel: him ? 1 : 0, hLys: f('hLys'), hDis: f('hDis'), hSlor: f('hSlor'), hEv: f('hEv') * 1.6, hTemp: f('hTemp'), hb: M.hb * (1 - P.hStop / 100), hk, hAvg: ia, sAvg: M.sAvg, hHor: ho });
+        kør('trin1', r.a, { T: r.src, M: M.tex, F: M.F, G: M.G, A: r.s2 && r.s2.t[0], B: r.s2 && r.s2.t[1], S: hTex, HE: M.E, HF: M.Fo, hSpor: M.E ? 1 : 0, hMalt: P.mv.himmel ? 1 : 0, px, stoj: f('stoj'), nh: menn ? nh : 0, hudf: hv, hud: f('hud'), glans: f('glans'), ansLys: f('ansLys'), ojne: f('ojne'), poser: f('poser'), taender: f('taender'), laeber: f('laeber'), hstop: P.hStop ? M.hb * (1 - P.hStop / 100) : 2, himmel: him ? 1 : 0, hLys: f('hLys'), hDis: f('hDis'), hSlor: f('hSlor'), hEv: f('hEv') * 1.6, hTemp: f('hTemp'), hb: M.hb * (1 - P.hStop / 100), hk, hAvg: ia, sAvg: M.sAvg, hHor: ho });
         r.k1 = k1; r.kg = '';
       }
       t1 = r.a.t[0];
@@ -341,5 +344,5 @@ const Motor = (() => {
     slut(P, t, w, h, felt(P), {}); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(gl.canvas, 0, 0); sletR(r); return c;
   }
   function overlæg(a, w, h) { if (overTex) gl.deleteTexture(overTex); overTex = a ? tekst(w, h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, a) : null; }
-  return { NUL, init, sæt, ændret, maske, pak, ansigter, sætHimmel, lut, lin, tegn, eksporter, overlæg, felt, størrelse, tilKilde, ramme, indenfor, M, skaleret, auto, set visStr(v) { visStr = v; }, get kilde() { return kilde; }, get tabt() { return gl.isContextLost(); }, get himmelId() { return hId; }, nulstilTex() { R = null; } };
+  return { NUL, init, sæt, ændret, maske, spor, pak, ansigter, sætHimmel, lut, lin, tegn, eksporter, overlæg, felt, størrelse, tilKilde, ramme, indenfor, M, skaleret, auto, set visStr(v) { visStr = v; }, get kilde() { return kilde; }, get tabt() { return gl.isContextLost(); }, get himmelId() { return hId; }, nulstilTex() { R = null; } };
 })();

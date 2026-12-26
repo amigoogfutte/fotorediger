@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
 const IK = {
@@ -53,7 +53,7 @@ function kræv(n) {
     if (!ai.klar) ai.klar = (async () => { const l = data(768), s = data(1600); ai.w = l.width; ai.h = l.height; await spørg({ op: 'nyt', nr, lille: l, stor: s }); })();
     await ai.klar; pille(TXT[n], null, true); const r = await spørg({ op: n }); if (nr !== billedNr) return null;
     if (n === 'ansigter') { Motor.ansigter(r.ansigter); pille(r.ansigter.length ? '' : 'Jeg kan ikke finde et ansigt på billedet', null, false, 2600); }
-    else { if (n !== 'dybde') { masker[n][0] = r.maske; } Motor.maske(n, n === 'dybde' ? r.maske : masker[n][P.mv[n]] || r.maske, ai.w, ai.h); pille(n === 'himmel' && r.andel < .004 ? 'Jeg kan ikke finde himlen. Mal den selv ind med Ret masken' : n === 'motiv' && r.andel < .004 ? 'Jeg kan ikke finde et tydeligt motiv. Prøv Afstand' : '', null, false, 4200); }
+    else { if (n !== 'dybde') { masker[n][0] = r.maske; } if (n === 'himmel') Motor.spor(r.spor, ai.w, ai.h); Motor.maske(n, n === 'dybde' ? r.maske : masker[n][P.mv[n]] || r.maske, ai.w, ai.h); pille(n === 'himmel' && r.andel < .004 ? 'Jeg kan ikke finde himlen. Mal den selv ind med Ret masken' : n === 'motiv' && r.andel < .004 ? 'Jeg kan ikke finde et tydeligt motiv. Prøv Afstand' : '', null, false, 4200); }
     tegnSnart(); return r;
   })().catch(e => { delete ai[n]; delete ai.klar; if (nr === billedNr) pille('Det gik ikke: ' + e.message, null, false, 5000); return null; });
 }
@@ -175,7 +175,7 @@ function himmelPanel(u, i) {
 }
 function maskPanel(u, i, n) {
   u.append(chip('Mal til', penLæg, () => { penLæg = 1; bygPanel(); }), chip('Visk væk', !penLæg, () => { penLæg = 0; bygPanel(); }), el('button', { class: 'chip til', style: 'margin-left:auto;background:var(--rod);color:var(--paa)', onclick: () => { penselTil = null; bygPanel(); tegnSnart(); } }, 'Færdig'));
-  i.append(skyder('pens', penStr()), el('p', { class: 'tekst' }, n === 'himmel' ? 'Det røde bliver til ny himmel. Mal med én finger, og zoom med to.' : 'Det røde holdes skarpt. Mal med én finger, og zoom med to.'));
+  i.append(skyder('pens', penStr()), el('p', { class: 'tekst' }, n === 'himmel' ? 'Det røde bliver til ny himmel, men grene bliver stående. Mal med én finger, og zoom med to.' : 'Det røde holdes skarpt. Mal med én finger, og zoom med to.'));
 }
 const penStr = () => ({ sk: ['Pensel', 8, 120], std: 34, hent: () => penS, saet: v => { penS = v; visPen(); }, behov: false });
 function visPen() { const p = $('#pen'), S = scene.getBoundingClientRect(); p.hidden = false; p.style.cssText = `left:${S.width / 2}px;top:${S.height / 2}px;width:${penS}px;height:${penS}px`; clearTimeout(visPen.t); visPen.t = setTimeout(() => p.hidden = true, 700); }
