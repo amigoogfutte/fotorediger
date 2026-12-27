@@ -5,7 +5,7 @@
             Dér, hvor intet ægte stykke passer (en dør, en kant), tegnes modellens eget forslag skarpt op (Real-ESRGAN) */
 'use strict';
 importScripts('ai.js');
-const DELE = 3, UDSTR = 53389506; Object.assign(STR, { fang: 10979027, fangp: 4408754, skarp: 2449693 });
+const DELE = 3, UDSTR = 53389506; Object.assign(STR, { fang: 6368686, fangp: 4408754, skarp: 2449693 });
 const V = {};
 const klarV = (navn, lav) => V[navn] ||= (async () => { await startOrt(); return ort.InferenceSession.create(await lav(), { executionProviders: ['wasm'], graphOptimizationLevel: navn === 'udfyld' ? 'disabled' : 'all', enableCpuMemArena: false, enableMemPattern: false }); })().catch(e => { V[navn] = null; throw e; });
 const fangModel = navn => klarV(navn, async () => pakUd(await hent('modeller/' + navn + '.w8', 'fang', STR[navn])));

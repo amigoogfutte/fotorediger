@@ -6,7 +6,7 @@ Billedredigering til telefon og computer, leveret af din egen Home Assistant. Bi
 - **Himmel:** 10 egne himmelbilleder eller dit eget foto, med tilpasning af landskabets lys
 - **Folk:** hud, ansigt, øjne, mund og form
 - **Slør:** bag motivet eller efter afstand
-- **Visk ud:** mal en streg over det, der skal væk. Appen finder selv resten af tingen, finder på, hvad der er bagved, og syr det sammen af ægte stykker af billedet, så fliser og blade bliver skarpe. Hentes første gang (ca. 72 MB)
+- **Visk ud:** mal en streg over det, der skal væk. Appen finder selv resten af tingen, finder på, hvad der er bagved, og syr det sammen af ægte stykker af billedet, så fliser og blade bliver skarpe. Hentes første gang (ca. 67 MB)
 - **Ét tryk:** 10 egne effekter (Julelys, Vinteraften, Byens lys, Solstrejf, Flot portræt m.fl.), der retter fladt lys og lægger stemning på. Vises på dit eget foto
 - **Stemning:** 24 egne farvestemninger
 - **Lys og glød:** varme lamper, glød om lyset, kølige skygger og dybere himmel
