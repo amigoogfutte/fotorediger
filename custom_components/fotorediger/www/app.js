@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.5.2';
+const VERSION = '1.6.0';
 Motor.opskrift = Object.fromEntries(Object.entries(EFFEKTER).map(([k, v]) => [k, v[1]]));
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
@@ -20,10 +20,10 @@ const SK = { // navn, min, maks
   lysv: ['Varme lamper', 0, 100], glod: ['Glød om lyset', 0, 100], glodS: ['Glødens størrelse', 0, 100, 50], koldv: ['Kølige skygger', 0, 100], himD: ['Dyb himmel', 0, 100], effS: ['Styrke', 0, 100, 80],
   hH: ['Flyt op – ned'], hX: ['Flyt til siden'], hS: ['Størrelse'], hLys: ['Tilpas landskabets lys', 0, 100, 45], hDis: ['Dis ved horisonten', 0, 100, 25], hEv: ['Himlens lysstyrke'], hTemp: ['Himlens varme'], hSlor: ['Uskarp himmel', 0, 100], hStop: ['Stop himlen højere oppe', 0, 100],
   hud: ['Glat hud', 0, 100], glans: ['Fjern glans', 0, 100], ansLys: ['Lys i ansigtet'], slank: ['Ansigtsbredde: smallere', 0, 100], smil: ['Smil'], ojne: ['Klare øjne', 0, 100], poser: ['Mørke rande væk', 0, 100], ojenstr: ['Øjnenes størrelse'], taender: ['Hvidere tænder', 0, 100], laeber: ['Læbefarve', 0, 100],
-  slor: ['Sløring', 0, 100], slorF: ['Skarpt ved: fjernt – tæt på', 0, 100, 80], slorD: ['Hvor meget er skarpt', 0, 100, 25], slorLys: ['Lyspletter', 0, 100, 40], stemS: ['Styrke', 0, 100, 80], vinkel: ['Ret op', -45, 45], pv: ['Hælder lodret'], ph: ['Hælder vandret'],
+  slor: ['Sløring', 0, 100], slorF: ['Skarpt ved: fjernt – tæt på', 0, 100, 80], slorD: ['Hvor meget er skarpt', 0, 100, 25], slorLys: ['Lyspletter', 0, 100, 40], stemS: ['Styrke', 0, 100, 80], sks: ['Styrke', 0, 100, 85], vinkel: ['Ret op', -45, 45], pv: ['Hælder lodret'], ph: ['Hælder vandret'],
 };
 const DELE = {
-  juster: [['loft', 'Løft', ['loft']], ['lys', 'Lys', ['eksp', 'kontrast', 'hoj', 'skyg', 'hvid', 'sort']], ['farve', 'Farver', ['temp', 'tint', 'levende', 'maet']], ['detalje', 'Detaljer', ['struk', 'klar', 'fin', 'skarp', 'stoj']], ['glod', 'Lys og glød', ['lysv', 'glod', 'glodS', 'koldv', 'himD']], ['dybde', 'Dybdelys', ['naer', 'fjern', 'graense', 'varmN', 'varmF', 'mLys', 'bLys']], ['land', 'Landskab', ['lov', 'gylden', 'dis', 'taage']], ['mix', 'Farvemix', ['mix']], ['kurve', 'Kurve', ['kurve']], ['sh', 'Sort-hvid', ['sh', 'shR', 'shG', 'shB']], ['kant', 'Kant og korn', ['vig', 'vigS', 'korn', 'kornS']]],
+  juster: [['loft', 'Løft', ['loft']], ['skarpt', 'Gør skarpt', ['sks']], ['lys', 'Lys', ['eksp', 'kontrast', 'hoj', 'skyg', 'hvid', 'sort']], ['farve', 'Farver', ['temp', 'tint', 'levende', 'maet']], ['detalje', 'Detaljer', ['struk', 'klar', 'fin', 'skarp', 'stoj']], ['glod', 'Lys og glød', ['lysv', 'glod', 'glodS', 'koldv', 'himD']], ['dybde', 'Dybdelys', ['naer', 'fjern', 'graense', 'varmN', 'varmF', 'mLys', 'bLys']], ['land', 'Landskab', ['lov', 'gylden', 'dis', 'taage']], ['mix', 'Farvemix', ['mix']], ['kurve', 'Kurve', ['kurve']], ['sh', 'Sort-hvid', ['sh', 'shR', 'shG', 'shB']], ['kant', 'Kant og korn', ['vig', 'vigS', 'korn', 'kornS']]],
   folk: [['hud', 'Hud', ['hud', 'glans']], ['ansigt', 'Ansigt', ['ansLys', 'smil', 'slank']], ['ojne', 'Øjne', ['ojne', 'poser', 'ojenstr']], ['mund', 'Mund', ['taender', 'laeber']], ['form', 'Form', ['form']]],
 };
 const FANER = [['stem', 'Stemning'], ['juster', 'Justér'], ['himmel', 'Himmel'], ['folk', 'Folk'], ['slor', 'Slør'], ['visk', 'Visk ud'], ['skaer', 'Beskær']];
@@ -50,7 +50,7 @@ function arbejder() {
 let VW = null, vLuk = 0, vSet = null; const vv = {};
 function viskArbejder() {
   if (VW) return VW; const w = VW = new Worker('visker.js');
-  w.onmessage = e => { const m = e.data; if (m.type === 'hentning') { if (m.navn === 'udfyld' ? fjern.i : fangNr) pille(m.navn === 'udfyld' ? 'Henter den nye visker (kun første gang)' : 'Gør markeringen klar', m.andel); return; } if (m.type === 'udfylder') return fjern.ur && fjern.ur(m.px); if (m.type === 'visk') return pille('Fylder hullet ud', m.andel); const f = vv[m.id]; if (f) { delete vv[m.id]; m.fejl ? f[1](new Error(m.fejl)) : f[0](m); } };
+  w.onmessage = e => { const m = e.data; if (m.type === 'hentning') { if (m.navn === 'skarp' ? skarptI : m.navn === 'udfyld' ? fjern.i : fangNr) pille(m.navn === 'skarp' ? 'Henter hjælperen (kun første gang)' : m.navn === 'udfyld' ? 'Henter den nye visker (kun første gang)' : 'Gør markeringen klar', m.andel); return; } if (m.type === 'skarpt') return skarptI && pille('Gør billedet skarpt', m.andel); if (m.type === 'udfylder') return fjern.ur && fjern.ur(m.px); if (m.type === 'visk') return pille('Fylder hullet ud', m.andel); const f = vv[m.id]; if (f) { delete vv[m.id]; m.fejl ? f[1](new Error(m.fejl)) : f[0](m); } };
   w.onerror = e => { e.preventDefault?.(); if (VW === w) viskLuk('Viskeren kunne ikke starte'); }; return w;
 }
 function viskLuk(t) { clearTimeout(vLuk); if (!VW) return; VW.terminate(); VW = null; vSet = null; for (const k in vv) { vv[k][1](new Error(t || 'Afbrudt')); delete vv[k]; } }
@@ -102,7 +102,7 @@ function mål() {
   return { S, ram, w: a * k, h: b * k, x: (S.width - a * k) / 2, y: (S.height - b * k) / 2, felt: ram || Motor.felt(P) };
 }
 function tegnNu() {
-  rq = 0; if (!base || $('#red').hidden) return; const m = mål(), d = Math.min(3, devicePixelRatio || 1), z = V.z, lang = Math.max(m.w, m.h) * d * Math.min(z, 3), g = Math.min(1, 2600 / lang), w = Math.max(1, Math.round(m.w * d * Math.min(z, 3) * g)), h = Math.max(1, Math.round(m.h * d * Math.min(z, 3) * g));
+  rq = 0; if (!base || $('#red').hidden) return; skarptFør(); const m = mål(), d = Math.min(3, devicePixelRatio || 1), z = V.z, lang = Math.max(m.w, m.h) * d * Math.min(z, 3), g = Math.min(1, 2600 / lang), w = Math.max(1, Math.round(m.w * d * Math.min(z, 3) * g)), h = Math.max(1, Math.round(m.h * d * Math.min(z, 3) * g));
   if (z <= 1) { V.x = V.y = 0; } else { const ex = Math.max(0, (m.w * z - m.S.width) / 2 + 20), ey = Math.max(0, (m.h * z - m.S.height) / 2 + 20); V.x = kl(V.x, -ex, ex); V.y = kl(V.y, -ey, ey); }
   gl.style.width = m.w + 'px'; gl.style.height = m.h + 'px'; placer(m); gl.classList.toggle('uskygge', !!m.ram);
   const vis = penselTil === 'visk' ? 'streg' : penselTil; const rod = getComputedStyle(document.documentElement).getPropertyValue('--rod').trim(), c = [1, 3, 5].map(i => parseInt(rod.slice(i, i + 2), 16) / 255);
@@ -117,9 +117,13 @@ function tilSkærm(sx, sy, m) { let u = .5, v = .5; for (let i = 0; i < 24; i++)
 
 /* ---------- historik ---------- */
 function gemTrin() { const s = JSON.stringify(P); if (hi >= 0 && hist[hi] === s) return; hist.length = hi + 1; hist.push(s); if (hist.length > 80) hist.shift(); hi = hist.length - 1; knapper(); gemSnart(); }
-async function gåTil(n) { if (n < 0 || n >= hist.length) return; hi = n; const g = P; P = Object.assign(kopi(Motor.NUL), JSON.parse(hist[n])); lapTil(g.visk, P.visk); maskInd(); knapper(); bygPanel(); await hentBehov(); tegnSnart(); gemSnart(); }
+async function gåTil(n) { if (n < 0 || n >= hist.length) return; hi = n; const g = P; P = Object.assign(kopi(Motor.NUL), JSON.parse(hist[n])); if (g.visk !== P.visk) lapTil(g.visk, P.visk); else if (g.sks !== P.sks) skarptTegn(); maskInd(); knapper(); bygPanel(); await hentBehov(); tegnSnart(); gemSnart(); }
 function maskInd() { for (const n of ['himmel', 'motiv']) { const a = masker[n][P.mv[n]]; if (a && Motor.M[n] !== a) Motor.maske(n, a, ai.w, ai.h); } }
-function lapTil(fra, til) { if (fra === til) return; const x = base.getContext('2d'); while (fra < til) { const l = lapper[fra++]; x.drawImage(l.efter, l.x, l.y); } while (fra > til) { const l = lapper[--fra]; x.drawImage(l.foer, l.x, l.y); } Motor.ændret(); }
+function lapTil(fra, til) { if (fra === til) return; const x = base.getContext('2d'); while (fra < til) { const l = lapper[fra++]; if (l.art) skarptLæg(x, l); else x.drawImage(l.efter, l.x, l.y); } while (fra > til) { const l = lapper[--fra]; if (l.foer) x.drawImage(l.foer, l.x, l.y); else skarptLæg(x, lapper[fra - 1]); } Motor.ændret(); }
+// "Gør skarpt" ligger som en lap over hele billedet. Den kan blandes med originalen, så længe der ikke er visket noget ud bagefter
+function skarptLæg(x, l) { x.drawImage(l.bund, 0, 0); x.globalAlpha = P.sks / 100; x.drawImage(l.efter, 0, 0); x.globalAlpha = 1; }
+let førLagt = false; function skarptFør() { if (før === førLagt) return; førLagt = før; const l = lapper[P.visk - 1]; if (!l || !l.art) return; const x = base.getContext('2d'); if (før) x.drawImage(l.bund, 0, 0); else skarptLæg(x, l); Motor.ændret(); }
+let skarptQ = 0; function skarptTegn() { if (!skarptQ) skarptQ = requestAnimationFrame(() => { skarptQ = 0; const l = lapper[P.visk - 1]; if (!l || !l.art) return; skarptLæg(base.getContext('2d'), l); Motor.ændret(); tegnSnart(); }); }
 function knapper() { $('#fort').disabled = hi <= 0 && !(aktiv === 'visk' && stregM && stregM.lag.length); $('#gent').disabled = hi >= hist.length - 1; }
 
 /* ---------- skydere ---------- */
@@ -137,18 +141,18 @@ function skyder(k, o = {}) {
   r.addEventListener('keydown', e => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (s) { e.preventDefault(); sætV(hent() + s * (e.shiftKey ? 10 : 1) * (k === 'vinkel' ? .1 : 1), true); } }); r.vis = vis; vis(); return r;
 }
 const chip = (t, til, ved, ikon) => el('button', { class: 'chip' + (til ? ' til' : ''), onclick: ved, html: ikon ? ik(ikon, 20) + (t ? `<span>${t}</span>` : '') : '', 'aria-pressed': !!til }, ikon ? '' : t);
-function brugt(ks) { return ks.some(k => k === 'mix' ? P.mix && P.mix.some(m => m.some(x => x)) : k === 'kurve' ? !!P.kurve : k === 'form' ? P.form.some(f => f.k) : k === 'graense' || k === 'vigS' || k === 'kornS' || k === 'glodS' ? false : P[k] !== Motor.NUL[k]); }
+function brugt(ks) { return ks.some(k => k === 'mix' ? P.mix && P.mix.some(m => m.some(x => x)) : k === 'kurve' ? !!P.kurve : k === 'form' ? P.form.some(f => f.k) : k === 'sks' ? lapper.slice(0, P.visk).some(l => l.art) : k === 'graense' || k === 'vigS' || k === 'kornS' || k === 'glodS' ? false : P[k] !== Motor.NUL[k]); }
 function mærk() { document.querySelectorAll('#under button[data-d]').forEach(b => { const d = DELE[aktiv].find(x => x[0] === b.dataset.d); b.classList.toggle('brugt', brugt(d[2])); }); }
 
 /* ---------- panelet ---------- */
-function visFane(n) { aktiv = n; V = { z: 1, x: 0, y: 0 }; penselTil = n === 'visk' ? 'visk' : null; $('#pen').hidden = true; clearTimeout(vLuk); if (n === 'visk') { penLæg = 1; if (heleTing) viskSe().catch(() => {}); } else if (VW) vLuk = setTimeout(() => { if (aktiv !== 'visk' && !fjern.i) viskLuk(); }, 60000); bygPanel(); $('#besk').hidden = n !== 'skaer'; if (n === 'visk') nyStreg(); tegnSnart(); document.querySelectorAll('#faner button').forEach(b => { const t = b.dataset.f === n; b.classList.toggle('til', t); b.setAttribute('aria-current', t); }); }
+function visFane(n) { aktiv = n; V = { z: 1, x: 0, y: 0 }; penselTil = n === 'visk' ? 'visk' : null; $('#pen').hidden = true; clearTimeout(vLuk); if (n === 'visk') { penLæg = 1; if (heleTing) viskSe().catch(() => {}); } else if (VW) vLuk = setTimeout(() => { if (aktiv !== 'visk' && !fjern.i && !skarptI) viskLuk(); }, 60000); bygPanel(); $('#besk').hidden = n !== 'skaer'; if (n === 'visk') nyStreg(); tegnSnart(); document.querySelectorAll('#faner button').forEach(b => { const t = b.dataset.f === n; b.classList.toggle('til', t); b.setAttribute('aria-current', t); }); }
 function bygPanel() {
   const u = $('#under'), i = $('#ind'), ru = u.scrollLeft; u.replaceChildren(); i.replaceChildren(); i.scrollTop = 0; $('#form').hidden = true;
   if (DELE[aktiv]) {
     for (const [d, t] of DELE[aktiv]) u.append(el('button', { 'data-d': d, class: d === del[aktiv] ? 'til' : '', onclick: e => { del[aktiv] = d; bygPanel(); e.target.scrollIntoView({ inline: 'center', block: 'nearest' }); tegnSnart(); } }, t)); mærk(); u.scrollLeft = ru; $(`#under [data-d="${del[aktiv]}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     const d = DELE[aktiv].find(x => x[0] === del[aktiv]);
     if (aktiv === 'folk' && d[0] !== 'form') kræv('ansigter');
-    if (d[0] === 'mix') return mixPanel(i); if (d[0] === 'kurve') return kurvePanel(i); if (d[0] === 'form') return formPanel(i);
+    if (d[0] === 'skarpt') return skarptPanel(i); if (d[0] === 'mix') return mixPanel(i); if (d[0] === 'kurve') return kurvePanel(i); if (d[0] === 'form') return formPanel(i);
     if (d[0] === 'loft') i.append(el('p', { class: 'tekst' }, 'Appen ser på billedet og retter lys, kontrast og farver. Træk til det ser rigtigt ud.'));
     if (d[0] === 'sh') i.append(el('div', { class: 'ræk', style: 'padding:2px 16px 4px' }, chip('Farver', !P.sh, () => { P.sh = 0; gemTrin(); bygPanel(); tegnSnart(); }), chip('Sort-hvid', P.sh, () => { P.sh = 1; gemTrin(); bygPanel(); tegnSnart(); })));
     for (const k of d[2]) if (k !== 'sh') i.append(skyder(k, d[0] === 'sh' ? { ved: () => { P.sh = 1; } } : {}));
@@ -156,6 +160,28 @@ function bygPanel() {
     return;
   }
   ({ stem: stemPanel, himmel: himmelPanel, slor: slorPanel, visk: viskPanel, skaer: skaerPanel })[aktiv](u, i);
+}
+let skarptI = false; function skarptPanel(i) {
+  const l = lapper[P.visk - 1], øverst = l && l.art ? l : null, under = !øverst && lapper.slice(0, P.visk).some(q => q.art), valg = (t, m) => chip(t, øverst && øverst.mere === m, () => gørSkarpt(m));
+  if (under) return i.append(el('p', { class: 'tekst' }, 'Billedet er gjort skarpt, og der er visket noget ud bagefter. Fortryd det, der er visket ud, hvis du vil ændre skarpheden.'));
+  if (!øverst) return i.append(el('p', { class: 'tekst' }, 'Til uskarpe billeder. Appen måler, hvor uskarpt billedet er, og tegner kanter og detaljer op igen. Er billedet rystet, hjælper det kun lidt.'), el('div', { class: 'ræk', style: 'padding:6px 16px 10px' }, el('button', { class: 'knap stor', id: 'goerskarpt', style: 'flex:1', disabled: skarptI || null, onclick: () => gørSkarpt(1) }, 'Gør billedet skarpt')));
+  i.append(skyder('sks', { behov: false, ved: skarptTegn }), el('div', { class: 'ræk', style: 'padding:6px 16px 4px' }, valg('Mild', 1.6), valg('Passende', 1), valg('Kraftig', .6)), el('p', { class: 'tekst' }, 'Er billedet meget uskarpt, så prøv Kraftig. Ser det kunstigt ud, så prøv Mild, eller skru ned for styrken.'));
+}
+async function gørSkarpt(mere) {
+  const top = lapper[P.visk - 1], gl_ = top && top.art ? top : null; if (skarptI || fjern.i || !base || gl_ && gl_.mere === mere) return; skarptI = true; const nr = billedNr, v0 = P.visk; bygPanel(); clearTimeout(vLuk);
+  try {
+    let efter = lapper.slice(0, v0).find(l => l.art && gl_ && l.bund === gl_.bund && l.mere === mere)?.efter, r = null; const bund = gl_ ? gl_.bund : (() => { const c = el('canvas', { width: base.width, height: base.height }); c.getContext('2d').drawImage(base, 0, 0); return c; })();
+    if (!efter) {
+      pille('Ser på billedet'); await kræv('ansigter', true); if (nr !== billedNr) return; aiHvil();
+      const an = (Motor.M.ansigter || []).map(p => { let a = [1e9, 1e9, -1e9, -1e9]; for (let j = 0; j < p.length; j += 2) a = [Math.min(a[0], p[j]), Math.min(a[1], p[j + 1]), Math.max(a[2], p[j]), Math.max(a[3], p[j + 1])]; return a; });
+      const k = Math.min(1, 2800 / Math.max(bund.width, bund.height)), W = Math.round(bund.width * k), H = Math.round(bund.height * k), s = el('canvas', { width: W, height: H }), x = s.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bund, 0, 0, W, H); const im = x.getImageData(0, 0, W, H); s.width = s.height = 1;
+      pille('Gør billedet skarpt', 0); r = await viskSpørg({ op: 'skaerp', im, mere, ansigter: an }, [im.data.buffer]); if (nr !== billedNr) return;
+      const o = el('canvas', { width: r.w, height: r.h }); o.getContext('2d').putImageData(new ImageData(r.data, r.w, r.h), 0, 0); r.data = null; efter = el('canvas', { width: bund.width, height: bund.height }); const y = efter.getContext('2d'); y.drawImage(bund, 0, 0); y.imageSmoothingQuality = 'high'; y.drawImage(o, 0, 0, bund.width, bund.height); o.width = o.height = 1;
+    }
+    if (P.visk !== v0) return pille('Billedet blev ændret undervejs. Prøv igen', null, false, 4000);
+    lapper.length = v0; lapper.push({ art: 'skarp', mere, x: 0, y: 0, bund, foer: gl_ ? null : bund, efter }); lapTil(v0, v0 + 1); P.visk = v0 + 1; gemTrin(); if (r && r.r > 1.62 && mere >= 1) pille('Billedet var ret skarpt i forvejen, så forskellen er lille', null, false, 4200); else pille('');
+  } catch (e) { if (nr === billedNr) { console.warn(e); viskLuk(); pille(/fetch|hent|load/i.test(e.message) ? 'Hjælperen kunne ikke hentes. Prøv igen med net' : 'Det gik ikke: ' + e.message, null, false, 5000); } }
+  finally { skarptI = false; if (nr === billedNr) { if (aktiv !== 'visk') vLuk = setTimeout(() => { if (aktiv !== 'visk' && !fjern.i && !skarptI) viskLuk(); }, 60000); bygPanel(); mærk(); knapper(); tegnSnart(); } }
 }
 function mixPanel(i) {
   const f = el('div', { class: 'rul farver', style: 'padding-top:4px;padding-bottom:4px' }); MIXF.forEach(([t, h], n) => f.append(el('button', { class: n === mixNr ? 'til' : '', style: `background:hsl(${h} 78% 52%)`, 'aria-label': t, onclick: () => { mixNr = n; bygPanel(); } }))); i.append(f);
@@ -284,7 +310,7 @@ function tykkelse(M, x0, y0, x1, y1) {
   return 2 * mx * g;
 }
 async function fjern() {
-  const s = stregM; if (!s || !s.brugt || fjern.i) return; fjern.i = true; $('#fjern').disabled = true; const nr = billedNr; let antal = 0, ur = 0;
+  const s = stregM; if (!s || !s.brugt || fjern.i || skarptI) return; fjern.i = true; $('#fjern').disabled = true; const nr = billedNr; let antal = 0, ur = 0;
   try {
     pille('Fylder hullet ud', 0); await fangP; if (nr !== billedNr || stregM !== s) return; lapper.length = P.visk; const k = base.width / s.w, klaret = [];
     // er der visket ud tæt på før, laves hele området forfra: ellers bygger det nye videre på det gamle gæt
@@ -379,7 +405,7 @@ async function åbn(b, n, projekt, o = {}) {
   try {
     pilleStart('Åbner billedet'); const i = await afkod(b); startGl(); const k = Math.min(1, 4096 / Math.max(i.width, i.height), Math.sqrt(16.5e6 / (i.width * i.height))); base = el('canvas', { width: Math.round(i.width * k), height: Math.round(i.height * k) }); const x = base.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, base.width, base.height); x.drawImage(i, 0, 0, base.width, base.height); if (i.close) i.close();
     billedNr++; viskLuk(); for (const q in ai) delete ai[q]; fil = b; navn = (n || 'billede').replace(/\.[^.]+$/, ''); exif = await hentExif(b) || o.exif || projekt?.exif || null; startRot = projekt ? projekt.startRot || 0 : o.rot || 0; kildeId = projekt ? projekt.kildeId || null : o.kildeId || null; lapper = []; masker = { himmel: [], motiv: [] }; brik = null; P = kopi(Motor.NUL); P.rot = startRot; hist = []; hi = -1; før = false; V = { z: 1, x: 0, y: 0 }; Motor.sæt(base); pid = projekt ? projekt.id : o.pid || Date.now();
-    if (projekt) { Object.assign(P, projekt.P); egen = projekt.egen || {}; for (const l of projekt.lapper || []) { const c = async q => { const m = await afkod(q), t = el('canvas', { width: m.width, height: m.height }); t.getContext('2d').drawImage(m, 0, 0); return t; }; lapper.push({ x: l.x, y: l.y, foer: await c(l.foer), efter: await c(l.efter), hul: l.hul, hm: l.hm }); } const q = P.visk; P.visk = 0; lapTil(0, q); P.visk = q; } else egen = {};
+    if (projekt) { Object.assign(P, projekt.P); egen = projekt.egen || {}; for (const l of projekt.lapper || []) { const c = async q => { const m = await afkod(q), t = el('canvas', { width: m.width, height: m.height }); t.getContext('2d').drawImage(m, 0, 0); return t; }; const f = l.foer ? await c(l.foer) : null; lapper.push({ x: l.x, y: l.y, foer: f, efter: await c(l.efter), hul: l.hul, hm: l.hm, ...(l.art ? { art: l.art, mere: l.mere, bund: f || lapper[lapper.length - 1].bund } : {}) }); } const q = P.visk; P.visk = 0; lapTil(0, q); P.visk = q; } else egen = {};
     $('#start').hidden = true; $('#red').hidden = false; pilleStart(''); visFane('juster'); hist = [JSON.stringify(P)]; hi = 0; knapper();
     if (projekt) { const mv = projekt.masker || {}; for (const m of ['himmel', 'motiv']) if (P.mv[m]) { await kræv(m); masker[m] = mv[m] || masker[m]; } await hentBehov(); maskInd(); } tegnSnart(); return true;
   } catch (e) { console.error(e); if (IND && !indForside) return false; pilleStart('Billedet kunne ikke åbnes: ' + e.message, 5000); }
@@ -394,7 +420,7 @@ let gt = 0; function gemSnart() { clearTimeout(gt); gt = setTimeout(gemNu, 1400)
 async function gemNu() {
   clearTimeout(gt); if (!base || !fil || hist.length < 2) return; try {
     const m = mål(), k = 320 / Math.max(m.w, m.h), t = el('canvas', { width: Math.max(1, Math.round(m.w * k)), height: Math.max(1, Math.round(m.h * k)) }); Motor.tegn(P, { w: t.width, h: t.height }); t.getContext('2d').drawImage(gl, 0, 0); tegnNu();
-    const id = pid, L = []; for (const l of lapper.slice(0, P.visk)) L.push({ x: l.x, y: l.y, hul: l.hul, hm: l.hm, foer: l.fb ||= await tilBlob(l.foer, 'image/jpeg', .95), efter: l.eb ||= await tilBlob(l.efter, 'image/jpeg', .95) });
+    const id = pid, L = []; for (const l of lapper.slice(0, P.visk)) L.push({ x: l.x, y: l.y, hul: l.hul, hm: l.hm, art: l.art, mere: l.mere, foer: l.foer && (l.fb ||= await tilBlob(l.foer, 'image/jpeg', .95)), efter: l.eb ||= await tilBlob(l.efter, 'image/jpeg', .95) });
     const mk = {}; for (const n of ['himmel', 'motiv']) if (P.mv[n]) { mk[n] = []; mk[n][0] = masker[n][0]; mk[n][P.mv[n]] = masker[n][P.mv[n]]; }
     await lager('readwrite', s => s.put({ id, tid: Date.now(), navn, fil, P: kopi(P), lapper: L, masker: mk, egen, startRot, kildeId, exif, tn: t.toDataURL('image/jpeg', .8) })); const a = await lager('readonly', s => s.getAll()); a.sort((x, y) => y.tid - x.tid); for (const g of a.slice(12)) await lager('readwrite', s => s.delete(g.id));
   } catch (e) { console.warn('kladde', e); }
@@ -416,7 +442,7 @@ let gemStr = 4096, gemUrl = null; async function gemArk() {
   ark('Gem billedet', plads, str, nk, fk, hk, info, el('p', { style: 'margin:0;color:var(--svag)' }, (paaNas ? 'På NAS\'en bliver det en ny fil. ' : '') + 'På iPhone: Tryk Gem i Fotos og vælg Arkivér billede, eller hold fingeren på billedet. Originalen bliver ikke rørt.')); lav();
 }
 function mereArk() {
-  const k = (t, f, d) => el('button', { onclick: () => { lukArk(); f(); }, disabled: d || null }, t), G = ['rot', 'fh', 'fv', 'vinkel', 'pv', 'ph', 'rect', 'fmt', 'visk', 'mv', 'form'];
+  const k = (t, f, d) => el('button', { onclick: () => { lukArk(); f(); }, disabled: d || null }, t), G = ['rot', 'fh', 'fv', 'vinkel', 'pv', 'ph', 'rect', 'fmt', 'visk', 'sks', 'mv', 'form'];
   ark('Mere', el('div', { class: 'liste' }, k('Kopiér indstillinger', () => { klipbord = kopi(P); try { localStorage.klip = JSON.stringify(klipbord); } catch { } pille('Kopieret. Åbn et andet billede, og vælg Indsæt', null, false, 3000); }), k('Indsæt indstillinger', async () => { const q = kopi(klipbord); for (const g of G) delete q[g]; if (q.himmel && q.himmel.startsWith('egen')) q.himmel = ''; Object.assign(P, q); gemTrin(); bygPanel(); await hentBehov(); tegnSnart(); }, !klipbord), k('Nulstil alt', () => { lapTil(P.visk, 0); P = kopi(Motor.NUL); P.rot = startRot; gemTrin(); maskInd(); bygPanel(); tegnSnart(); }), IND && !indForside ? '' : k('Åbn et andet billede', () => $('#fil').click())), el('p', { style: 'margin:0;color:var(--svag)' }, `Foto Rediger ${VERSION}. Billeder og AI bliver på din egen enhed.`));
 }
 

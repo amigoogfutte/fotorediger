@@ -11,7 +11,7 @@ const Motor = (() => {
     lysv: 0, glod: 0, glodS: 50, koldv: 0, himD: 0, eff: '', effS: 80,
     stem: '', stemS: 80, kurve: null, mix: null,
     rot: 0, fh: 0, fv: 0, vinkel: 0, pv: 0, ph: 0, rect: null, fmt: 'fri',
-    visk: 0, mv: { himmel: 0, motiv: 0 },
+    visk: 0, sks: 85, mv: { himmel: 0, motiv: 0 },
   };
   const VS = `#version 300 es
   in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;

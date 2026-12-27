@@ -31,15 +31,15 @@ async function hent(url, navn, total, fra = 0) {
   return ud;
 }
 
-// Vægtene ligger som hele tal (8 bit, eller 16 med "b": 2) pr. kanal for at fylde mindre; her pakkes filen ud til en almindelig ONNX-model.
+// Vægtene ligger som int8 pr. kanal for at fylde en fjerdedel; her pakkes filen ud til en almindelig ONNX-model.
 function pakUd(b) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), hl = dv.getUint32(0, true);
   const hdr = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + hl))), ud = new Uint8Array(hdr.n); let p = 4 + hl, o = 0;
   for (const [før, k, m] of hdr.t) {
     ud.set(b.subarray(p, p + før), o); p += før; o += før;
-    const f = new Float32Array(k * m), B = hdr.b || 1, q = B === 2 ? new Int16Array(b.slice(p + k * 4, p + k * 4 + k * m * 2).buffer) : new Int8Array(b.buffer, b.byteOffset + p + k * 4, k * m);
+    const f = new Float32Array(k * m), q = new Int8Array(b.buffer, b.byteOffset + p + k * 4, k * m);
     for (let i = 0, j = 0; i < k; i++) { const s = dv.getFloat32(p + i * 4, true); for (const e = j + m; j < e; j++) f[j] = q[j] * s; }
-    ud.set(new Uint8Array(f.buffer), o); o += f.byteLength; p += k * 4 + k * m * B;
+    ud.set(new Uint8Array(f.buffer), o); o += f.byteLength; p += k * 4 + k * m;
   }
   ud.set(b.subarray(p), o); return ud;
 }

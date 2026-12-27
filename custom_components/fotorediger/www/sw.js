@@ -1,11 +1,11 @@
 // Gemmer appen på enheden, så den også virker uden internet.
-const CACHE = 'fotorediger-v1.5.2', STOR = 'fotorediger-stor-1';
-const FILES = ['./index.html', './motor.js', './stemninger.js', './app.js', './ai.js', './visker.js', './sy.wasm', './manifest.webmanifest', './skrift/fg.woff2', './icon-180.png', './icon-192.png'];
+const CACHE = 'fotorediger-v1.6.0', STOR = 'fotorediger-stor-1';
+const FILES = ['./index.html', './motor.js', './stemninger.js', './app.js', './ai.js', './visker.js', './sy.wasm', './skarp.wasm', './manifest.webmanifest', './skrift/fg.woff2', './icon-180.png', './icon-192.png'];
 const HIMLE = ['sommer', 'slor', 'skydaekke', 'guld', 'solnedgang', 'rosa', 'blaatime', 'uvejr', 'stjerner', 'nordlys'].map(n => new URL(`./himmel/${n}-s.jpg`, self.location).pathname);
 const SCOPE = new URL('./', self.location).pathname;
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => caches.open(STOR)).then(c => c.addAll(HIMLE)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('fotorediger-') && n !== CACHE && n !== STOR).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('fotorediger-') && n !== CACHE && n !== STOR).map(n => caches.delete(n)))).then(() => caches.open(STOR)).then(c => c.delete(new URL('./modeller/skarp.w8', self.location).pathname)).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);

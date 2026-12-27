@@ -5,11 +5,19 @@
             Dér, hvor intet ægte stykke passer (en dør, en kant), tegnes modellens eget forslag skarpt op (Real-ESRGAN) */
 'use strict';
 importScripts('ai.js');
-const DELE = 3, UDSTR = 53389506; Object.assign(STR, { fang: 6368686, fangp: 4408754, skarp: 2449693 });
+const DELE = 3, UDSTR = 53389506; Object.assign(STR, { fang: 6368686, fangp: 4408754, skarp: 2444244 });
 const V = {};
 const klarV = (navn, lav) => V[navn] ||= (async () => { await startOrt(); return ort.InferenceSession.create(await lav(), { executionProviders: ['wasm'], graphOptimizationLevel: navn === 'udfyld' ? 'disabled' : 'all', enableCpuMemArena: false, enableMemPattern: false }); })().catch(e => { V[navn] = null; throw e; });
 const fangModel = navn => klarV(navn, async () => pakUd(await hent('modeller/' + navn + '.w8', 'fang', STR[navn])));
-const skarpModel = () => klarV('skarp', async () => pakUd(await hent('modeller/skarp.w8', 'skarp', STR.skarp)));
+// Skarphedsmodellen har sin egen lille regnemaskine (skarp.wasm, kilde/skarp.c), der er flere gange hurtigere end den almindelige.
+// Den får tre farver efter hinanden (0-1) i højst 204×204 og svarer med fire gange så stort (0-255)
+let skarpM = null; const skarpModel = () => skarpM ||= (async () => {
+  const [b, e] = await Promise.all([hent('modeller/skarp.bin', 'skarp', STR.skarp), fetch('skarp.wasm').then(r => { if (!r.ok) throw new Error('skarp.wasm kunne ikke hentes'); return r.arrayBuffer(); }).then(a => WebAssembly.instantiate(a)).then(r => r.instance.exports)]);
+  const M = () => e.memory.buffer, D = new DataView(b.buffer, b.byteOffset), lag = D.getUint32(0, true); let o = 4; e.start(); const pw = e.tag(64 * 64 * 36), pb = e.tag(256), pp = e.tag(256);
+  for (let l = 0; l < lag; l++) { const ni = D.getUint32(o, true), no = D.getUint32(o + 4, true), F = p => { const a = new Float32Array(b.slice(p, p + no * 4).buffer); return a; }, s = F(o + 8), m = ni * 9, q = new Int16Array(b.slice(o + 8 + no * 12, o + 8 + no * 12 + no * m * 2).buffer), w = new Float32Array(M(), pw, no * m); for (let i = 0; i < no; i++) for (let j = 0; j < m; j++) w[i * m + j] = q[i * m + j] * s[i]; new Float32Array(M(), pb, no).set(F(o + 8 + no * 4)); new Float32Array(M(), pp, no).set(F(o + 8 + no * 8)); if (!e.laeg(l, ni, no, pw, pb, pp)) throw new Error('For lidt hukommelse'); o += 8 + no * 12 + no * m * 2; o += -o & 3; }
+  const N = 204 * 204, pi = e.tag(N * 12), pu = e.tag(N * 48); if (!pi || !pu || !e.plads(204, 204)) throw new Error('For lidt hukommelse');
+  return (T, h, w) => { new Float32Array(M(), pi, 3 * h * w).set(T); if (!e.koer(h, w, pi, pu)) throw new Error('Forkert størrelse'); return new Uint8Array(M(), pu, 48 * h * w); };
+})().catch(e => { skarpM = null; throw e; });
 const udfyldModel = () => klarV('udfyld', async () => { const b = new Uint8Array(UDSTR); let o = 0; for (let i = 1; i <= DELE; i++) { const d = await hent(`modeller/udfyld-${i}.w8`, 'udfyld', UDSTR, o); b.set(d, o); o += d.length; } if (o !== UDSTR) throw new Error('Viskeren blev ikke hentet helt'); return b; });
 
 /* ---------- find hele tingen ---------- */
@@ -62,10 +70,10 @@ async function fang(S0, w0, h0) {
 // Modellens forslag er lille og blødt: tegn et udsnit af det op i fire gange størrelsen med skarpe kanter
 async function skarpt(B, w, h, brug) {
   let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let i = 0; i < brug.length; i++) if (brug[i]) { const x = i % w, y = i / w | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } if (x1 < 0) return null;
-  const s = await skarpModel(), p = 14; x0 = Math.max(0, x0 - p); y0 = Math.max(0, y0 - p); x1 = Math.min(w - 1, x1 + p); y1 = Math.min(h - 1, y1 + p); const b = x1 - x0 + 1, l = y1 - y0 + 1, n = b * l, T = new Float32Array(3 * n);
-  for (let y = 0; y < l; y++) for (let x = 0; x < b; x++) for (let c = 0; c < 3; c++) T[c * n + y * b + x] = B[((y + y0) * w + x + x0) * 3 + c] / 255;
-  const r = (await s.run({ ind: new ort.Tensor('float32', T, [1, 3, l, b]) })).ud.data, N = 16 * n, lav = new Float32Array(3 * n);
-  for (let c = 0; c < 3; c++) for (let y = 0; y < l * 4; y++) for (let x = 0; x < b * 4; x++) { const i = c * N + y * b * 4 + x, v = r[i] = clamp(r[i] * 255, 0, 255); lav[((y >> 2) * b + (x >> 2)) * 3 + c] += v / 16; }
+  const p = 14; x0 = Math.max(0, x0 - p); y0 = Math.max(0, y0 - p); x1 = Math.min(w - 1, x1 + p); y1 = Math.min(h - 1, y1 + p); const b = x1 - x0 + 1, l = y1 - y0 + 1, n = b * l, T = new Float32Array(3 * n);
+  for (let y = 0; y < l; y++) for (let x = 0; x < b; x++) for (let c = 0; c < 3; c++) T[c * n + y * b + x] = B[((y + y0) * w + x + x0) * 3 + c];
+  const r = await firedobl(T, b, l), N = 16 * n, lav = new Float32Array(3 * n);
+  for (let c = 0; c < 3; c++) for (let y = 0; y < l * 4; y++) for (let x = 0; x < b * 4; x++) { const i = c * N + y * b * 4 + x, v = r[i]; lav[((y >> 2) * b + (x >> 2)) * 3 + c] += v / 16; }
   // hold lys og farve i store træk som i forslaget
   const ret = new Float32Array(3 * n); for (let c = 0; c < 3; c++) { const d = new Float32Array(n); for (let y = 0; y < l; y++) for (let x = 0; x < b; x++) d[y * b + x] = B[((y + y0) * w + x + x0) * 3 + c] - lav[(y * b + x) * 3 + c]; const g = gaus(d, b, l, 3); for (let i = 0; i < n; i++) ret[i * 3 + c] = g[i]; }
   return { r, N, ret, x0, y0, b, l };
@@ -80,6 +88,65 @@ function lavpas(I, W, H, maske, s) {
   const kør = (len, start, trin, læs, skriv, t) => { let a = 0, g = 0; for (let i = 0; i < len; i++) { const j = start + i * trin; v[i] = t[j]; k[i] = v[i] ? læs(j) : 0; } for (let i = 0; i < Math.min(r, len); i++) { a += k[i]; g += v[i]; } for (let i = 0; i < len; i++) { if (i + r < len) { a += k[i + r]; g += v[i + r]; } if (i - r - 1 >= 0) { a -= k[i - r - 1]; g -= v[i - r - 1]; } if (g > .5) skriv(start + i * trin, a / g + .5); } };
   for (let c = 0; c < 3; c++) { for (let y = 0; y < H; y++) kør(W, y * W, 1, j => I[j * 4 + c], (j, x) => { A[j * 3 + c] = x; }, T); for (let g = 0; g < 2; g++) { for (let x = 0; x < W; x++) kør(H, x, W, j => A[j * 3 + c], (j, z) => { A[j * 3 + c] = z; }, T); if (!g) for (let y = 0; y < H; y++) kør(W, y * W, 1, j => A[j * 3 + c], (j, x) => { A[j * 3 + c] = x; }, T); } }
   return A;
+}
+
+/* ---------- gør et helt billede skarpt ----------
+   Modellen er god, når den får billedet i en størrelse, hvor det lige netop ser skarpt ud. Den størrelse måles, billedet gøres
+   så småt, og så tegnes det op i fire gange størrelsen. Dér, hvor originalen har flere ægte detaljer, bliver den stående. */
+// én farve skaleret: ned som gennemsnit, op som bikubisk. trin/fra: spring mellem punkterne og første plads
+function skalér(A, W, H, w, h, trin = 1, fra = 0) {
+  const vægte = (N, n) => { const f = [], g = [], k = N / n; for (let i = 0; i < n; i++) { if (k > 1) { const a = i * k, b = a + k, s = Math.floor(a), e = Math.min(N, Math.ceil(b - 1e-6)), v = []; for (let j = s; j < e; j++) v.push((Math.min(b, j + 1) - Math.max(a, j)) / k); f.push(s); g.push(v); } else { const u = (i + .5) * k - .5, s = Math.floor(u), v = [0, 0, 0, 0]; kub(u - s, v); f.push(s - 1); g.push(v); } } return [f, g]; };
+  const [fx, gx] = vægte(W, w), [fy, gy] = vægte(H, h), R = new Map(), ud = new Float32Array(w * h);
+  const række = y => { let r = R.get(y); if (r) return r; r = new Float32Array(w); const o = y * W; for (let x = 0; x < w; x++) { const g = gx[x], s = fx[x]; let z = 0; for (let i = 0; i < g.length; i++) { const q = s + i; z += g[i] * A[(o + (q < 0 ? 0 : q >= W ? W - 1 : q)) * trin + fra]; } r[x] = z; } R.set(y, r); return r; };
+  for (let y = 0; y < h; y++) { const g = gy[y], s = fy[y], o = y * w; for (const k of R.keys()) if (k < s) R.delete(k); for (let i = 0; i < g.length; i++) { const r = række(clamp(s + i, 0, H - 1)), v = g[i]; for (let x = 0; x < w; x++) ud[o + x] += r[x] * v; } } return ud;
+}
+const midtal = (a, p = .5) => a.length ? Float32Array.from(a).sort()[Math.min(a.length - 1, a.length * p | 0)] : 0;
+// hvor bratte er kanterne? Sammenlign billedet med en lidt sløret udgave af sig selv, ned gennem størrelserne
+function størrelseSkarp(Y, W, H) {
+  const r = []; for (let j = 0; j < 8; j++) {
+    const s = 2 ** (-j / 2), w = Math.round(W * s), h = Math.round(H * s); if (j && Math.max(w, h) < 130) break; const q = j ? skalér(Y, W, H, w, h) : Y, A = gaus(q, w, h, .8), B = gaus(A, w, h, 1.2);
+    const gr = q => { const g = new Float32Array(w * h); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, a = q[i - w - 1], b = q[i - w], c = q[i - w + 1], d = q[i - 1], e = q[i + 1], f = q[i + w - 1], k = q[i + w], l = q[i + w + 1]; g[i] = Math.hypot(c + 2 * e + l - a - 2 * d - f, f + 2 * k + l - a - 2 * b - c) / 8; } return g; }, ga = gr(A), gb = gr(B), mx = ekstrem(ga, w, h, 1, true), la = [];
+    for (let i = w + 1; i < w * h - w - 1; i += 11) la.push(Math.abs(q[i - 1] + q[i + 1] + q[i - w] + q[i + w] - 4 * q[i])); const støj = midtal(la) / .6745 / 4.47, n = Math.max(16, Math.floor(Math.max(w, h) / 24)), v = [];
+    for (let y = 0; y + n <= h; y += n) for (let x = 0; x + n <= w; x += n) { let top = 0; for (let b = y; b < y + n; b++) for (let a = x; a < x + n; a++) top = Math.max(top, ga[b * w + a]); const t = Math.max(3, 2.5 * støj, top * .5), z = []; for (let b = y; b < y + n; b++) for (let a = x; a < x + n; a++) { const i = b * w + a; if (ga[i] > t && ga[i] >= mx[i]) z.push(ga[i] / Math.max(gb[i], 1e-3)); } if (z.length >= 4) v.push(midtal(z)); }
+    if (v.length > 5) r.push([s, midtal(v, .6)]);
+  }
+  if (!r.length) return { s: .8, r: 0 }; const m = Math.min(1.65, Math.max(...r.map(z => z[1])) - .12); let s = r[r.length - 1][0];
+  for (let j = 0; j < r.length; j++) if (r[j][1] >= m) { s = j ? r[j - 1][0] * (r[j][0] / r[j - 1][0]) ** ((m - r[j - 1][1]) / (r[j][1] - r[j - 1][1])) : r[0][0]; break; } return { s: s * .8, r: r[0][1] };
+}
+// kør modellen i små felter; X er tre farver efter hinanden (0-255), svaret er fire gange så stort
+async function firedobl(X, w, h, frem) {
+  const m = await skarpModel(), n = w * h, ud = new Uint8ClampedArray(48 * n), t = 176, p = 14, N = 16 * n; let nr = 0; const alt = Math.ceil(w / t) * Math.ceil(h / t);
+  for (let y = 0; y < h; y += t) for (let x = 0; x < w; x += t) {
+    const x0 = Math.max(0, x - p), y0 = Math.max(0, y - p), x1 = Math.min(w, x + t + p), y1 = Math.min(h, y + t + p), b = x1 - x0, l = y1 - y0, T = new Float32Array(3 * b * l); for (let c = 0; c < 3; c++) for (let e = 0; e < l; e++) for (let f = 0; f < b; f++) T[c * b * l + e * b + f] = X[c * n + (y0 + e) * w + x0 + f] / 255;
+    const r = m(T, l, b), xe = Math.min(w, x + t) * 4, ye = Math.min(h, y + t) * 4;
+    for (let c = 0; c < 3; c++) for (let e = y * 4; e < ye; e++) for (let f = x * 4; f < xe; f++) ud[c * N + e * w * 4 + f] = r[c * 16 * b * l + (e - y0 * 4) * b * 4 + f - x0 * 4]; if (frem) frem(++nr / alt);
+  } return ud;
+}
+// et stykke af billedet gjort skarpt: D er RGBA i B×L, resultatet er tre farver i b×l med originalens lys og farve i store træk
+async function skærpStykke(D, B, L, w, h, b, l, frem) {
+  const n = w * h, X = new Float32Array(3 * n); for (let c = 0; c < 3; c++) X.set(skalér(D, B, L, w, h, 4, c), c * n); const S = await firedobl(X, w, h, frem), ud = new Uint8ClampedArray(3 * b * l);
+  for (let c = 0; c < 3; c++) { const O = skalér(S.subarray(c * 16 * n, (c + 1) * 16 * n), w * 4, h * 4, b, l), q = skalér(O, b, l, w, h), d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = X[c * n + i] - q[i]; const g = skalér(gaus(d, w, h, 2.2), w, h, b, l); for (let i = 0; i < b * l; i++) ud[c * b * l + i] = O[i] + g[i]; } return { ud, X };
+}
+async function skærp(im, mere, ansigter) {
+  const W = im.width, H = im.height, D = im.data, k0 = Math.min(1, 2048 / Math.max(W, H)); let Y = new Float32Array(W * H); for (let i = 0; i < Y.length; i++) Y[i] = D[i * 4] * .299 + D[i * 4 + 1] * .587 + D[i * 4 + 2] * .114;
+  const w0 = Math.round(W * k0), h0 = Math.round(H * k0), må = størrelseSkarp(k0 < 1 ? skalér(Y, W, H, w0, h0) : Y, w0, h0), s = Math.min(clamp(må.s * k0 * mere, Math.min(1, 200 / Math.max(W, H)), 1), Math.sqrt(520000 / (W * H)));
+  const w = Math.max(16, Math.round(W * s)), h = Math.max(16, Math.round(H * s)), n = w * h, f = Math.min(1, 4 * w / W, 2400 / Math.max(W, H)), b = Math.round(W * f), l = Math.round(H * f), N = b * l;
+  // ansigter, der er små, skal have flere punkter at tegne efter, ellers bliver de lavet om
+  const an = []; for (const a of ansigter || []) { const fx = (a[2] - a[0]) * W, fy = (a[3] - a[1]) * H, cx = (a[0] + a[2]) / 2 * W, cy = (a[1] + a[3]) / 2 * H, st = Math.max(fx, fy) * .95, z = clamp(130 / fy, s, 1); if (z < s * 1.12) continue; const x0 = Math.max(0, Math.round(cx - st)), y0 = Math.max(0, Math.round(cy - st)), x1 = Math.min(W, Math.round(cx + st)), y1 = Math.min(H, Math.round(cy + st)); if (x1 - x0 > 20 && y1 - y0 > 20) an.push({ cx, cy, rx: fx * .5, ry: fy * .5, x0, y0, B: x1 - x0, L: y1 - y0, z }); }
+  const tot = n + an.reduce((q, a) => q + a.B * a.L * a.z * a.z, 0); let før = 0; const frem = px => a => post({ type: 'skarpt', andel: (før + a * px) / tot });
+  const { ud: O, X } = await skærpStykke(D, W, H, w, h, b, l, frem(n)); før = n;
+  for (const a of an) {
+    const D2 = new Uint8ClampedArray(a.B * a.L * 4); for (let y = 0; y < a.L; y++) D2.set(D.subarray(((y + a.y0) * W + a.x0) * 4, ((y + a.y0) * W + a.x0 + a.B) * 4), y * a.B * 4);
+    const X0 = Math.round(a.x0 * f), Y0 = Math.round(a.y0 * f), bb = Math.min(b - X0, Math.round(a.B * f)), ll = Math.min(l - Y0, Math.round(a.L * f)), wz = Math.max(16, Math.round(a.B * a.z)), hz = Math.max(16, Math.round(a.L * a.z)), { ud: F } = await skærpStykke(D2, a.B, a.L, wz, hz, bb, ll, frem(wz * hz)); før += wz * hz;
+    for (let y = 0; y < ll; y++) for (let x = 0; x < bb; x++) { const e = Math.hypot(((x + X0) / f - a.cx) / a.rx, ((y + Y0) / f - a.cy) / a.ry), m = 1 - ss(1.1, 1.65, e); if (m > 0) for (let c = 0; c < 3; c++) { const i = c * N + (y + Y0) * b + x + X0; O[i] = O[i] * (1 - m) + F[c * bb * ll + y * bb + x] * m; } }
+  }
+  // hvor har originalen flere ægte detaljer, end den lille udgave kunne rumme? Dér skal den blive stående
+  Y = f < 1 ? skalér(Y, W, H, b, l) : Y; const lx = new Float32Array(n); for (let i = 0; i < n; i++) lx[i] = X[i] * .299 + X[n + i] * .587 + X[2 * n + i] * .114; const U = skalér(lx, w, h, b, l), e = new Float32Array(N), t = new Float32Array(N);
+  for (let i = 0; i < N; i++) { e[i] = Math.abs(Y[i] - U[i]); t[i] = Math.abs(O[i] * .299 + O[N + i] * .587 + O[2 * N + i] * .114 - U[i]); }
+  const E = gaus(skalér(e, b, l, w, h), w, h, 1.8), T = gaus(skalér(t, b, l, w, h), w, h, 1.8), støj = midtal(E.filter((_, i) => !(i % 7)), .2) * 1.15, V = new Float32Array(n);
+  for (let i = 0; i < n; i++) V[i] = 1 - ss(.4, .9, Math.max(0, E[i] - støj) / (T[i] + 1.2)); const v = skalér(V, w, h, b, l), ud = new Uint8ClampedArray(N * 4);
+  for (let i = 0; i < N; i++) { ud[i * 4] = O[i]; ud[i * 4 + 1] = O[N + i]; ud[i * 4 + 2] = O[2 * N + i]; ud[i * 4 + 3] = v[i] * 255; }
+  return { data: ud, w: b, h: l, r: må.r, s, ansigter: an.length };
 }
 
 /* ---------- fyld hullet ud ---------- */
@@ -152,6 +219,7 @@ self.onmessage = e => { const d = e.data; kø = kø.then(async () => {
     if (d.op === 'fang') { const r = await fang(d.streg, d.w, d.h); return post({ id: d.id, ok: 1, r }, r ? [r.maske.buffer] : []); }
     if (d.op === 'hent') { await udfyldModel(); await skarpModel().catch(() => {}); return post({ id: d.id, ok: 1 }); }
     if (d.op === 'udfyld') { const r = await udfyld(d.im, d.lille, d.maske); return post({ id: d.id, ok: 1, data: r }, [r.buffer]); }
+    if (d.op === 'skaerp') { const r = await skærp(d.im, d.mere, d.ansigter); return post({ id: d.id, ok: 1, ...r }, [r.data.buffer]); }
     if (d.op === 'visk') { const r = visk(d.im, d.maske, a => post({ type: 'visk', andel: a })); return post({ id: d.id, ok: 1, data: r }, [r.buffer]); }
     throw new Error('Ukendt opgave');
   } catch (f) { post({ id: d.id, fejl: String(f && f.message || f) }); }

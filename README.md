@@ -6,6 +6,7 @@ Billedredigering til telefon og computer, leveret af din egen Home Assistant. Bi
 - **Himmel:** 10 egne himmelbilleder eller dit eget foto, med tilpasning af landskabets lys
 - **Folk:** hud, ansigt, øjne, mund og form
 - **Slør:** bag motivet eller efter afstand
+- **Gør skarpt** (under Justér): måler, hvor uskarpt billedet er, og tegner kanter og detaljer op igen. Styrken kan ændres bagefter, og ansigter behandles for sig
 - **Visk ud:** mal en streg over det, der skal væk. Appen finder selv resten af tingen, finder på, hvad der er bagved, og syr det sammen af ægte stykker af billedet, så fliser og blade bliver skarpe. Hentes første gang (ca. 67 MB)
 - **Ét tryk:** 10 egne effekter (Julelys, Vinteraften, Byens lys, Solstrejf, Flot portræt m.fl.), der retter fladt lys og lægger stemning på. Vises på dit eget foto
 - **Stemning:** 24 egne farvestemninger
@@ -25,7 +26,7 @@ Har du også [Fotografi](https://github.com/amigoogfutte/fotografi), åbner ✏�
 ## Tredjepart
 - [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT)
 - [LaMa](https://github.com/advimman/lama) (Apache 2.0): fylder ud, hvor noget er visket væk
-- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) realesr-general-x4v3 (BSD-3, se `www/modeller/LICENS-skarp.txt`): tegner det udfyldte skarpt op
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) realesr-general-x4v3 (BSD-3, se `www/modeller/LICENS-skarp.txt`): gør uskarpe billeder skarpe, og tegner det, viskeren finder på, skarpt op. Regnes af `www/skarp.wasm` (egen kode i `kilde/skarp.c`, bygget på samme måde som `sy.wasm`)
 - `www/sy.wasm` er bygget af `kilde/sy.c`: `clang --target=wasm32 -O3 -msimd128 -mbulk-memory -nostdlib -Wl,--no-entry -Wl,--export-memory -Wl,-z,stack-size=65536 -o sy.wasm sy.c`
 - [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (Apache 2.0): finder hele tingen ud fra en streg. Licens: `www/modeller/LICENS-apache.txt`
 - [MiDaS small](https://github.com/isl-org/MiDaS) (MIT): afstand i billedet
