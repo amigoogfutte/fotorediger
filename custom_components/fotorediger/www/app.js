@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 Motor.opskrift = Object.fromEntries(Object.entries(EFFEKTER).map(([k, v]) => [k, v[1]]));
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
@@ -274,6 +274,15 @@ function lukHul(M, R) {
   const { w, h } = M, voks = (t, v) => { const o = new Uint8Array(t.length), kør = (A, U, n, m, skr, trin) => { for (let j = 0; j < m; j++) { let l = -1e9; for (let i = 0; i < n; i++) { const p = j * skr + i * trin; if (A[p] === v) l = i; if (i - l <= R) U[p] = 1; } l = 1e9; for (let i = n - 1; i >= 0; i--) { const p = j * skr + i * trin; if (A[p] === v) l = i; if (l - i <= R) U[p] = 1; } } }; const b = new Uint8Array(t.length); kør(t, b, w, h, w, 1); if (v === 0) { for (let i = 0; i < b.length; i++) b[i] ^= 1; } const c = new Uint8Array(t.length); kør(b, c, h, w, 1, w); if (v === 0) { for (let i = 0; i < c.length; i++) o[i] = c[i] ^ 1; return o; } return c; };
   const t = new Uint8Array(M.a.length); for (let i = 0; i < t.length; i++) t[i] = M.a[i] > 60 ? 1 : 0; const u = voks(t, 1), e = voks(u, 0); for (let i = 0; i < t.length; i++) if (e[i] && !t[i]) M.a[i] = 255;
 }
+// hvor langt er der højst fra kant til kant i hullet? Billedets egen kant tæller ikke: dér er der intet at gå ud fra
+function tykkelse(M, x0, y0, x1, y1) {
+  const g = Math.max(1, Math.floor(Math.max(x1 - x0, y1 - y0) / 200)), w = Math.floor((x1 - x0) / g) + 3, h = Math.floor((y1 - y0) / g) + 3, d = new Float32Array(w * h), q = Math.SQRT2; let mx = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x0 + (x - 1) * g, Y = y0 + (y - 1) * g; d[y * w + x] = X < 0 || Y < 0 || X >= M.w || Y >= M.h || M.a[Y * M.w + X] > 60 ? 1e6 : 0; }
+  const n = (x, y, a) => x < 0 || y < 0 || x >= w || y >= h ? 1e6 : d[y * w + x] + a;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (d[i]) d[i] = Math.min(d[i], n(x - 1, y, 1), n(x, y - 1, 1), n(x - 1, y - 1, q), n(x + 1, y - 1, q)); }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (d[i]) d[i] = Math.min(d[i], n(x + 1, y, 1), n(x, y + 1, 1), n(x + 1, y + 1, q), n(x - 1, y + 1, q)); if (d[i] < 1e5 && d[i] > mx) mx = d[i]; }
+  return 2 * mx * g;
+}
 async function fjern() {
   const s = stregM; if (!s || !s.brugt || fjern.i) return; fjern.i = true; $('#fjern').disabled = true; const nr = billedNr; let antal = 0, ur = 0;
   try {
@@ -293,7 +302,8 @@ async function fjern() {
       for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) if (M.a[Math.min(s.h - 1, ((y + .5) / g + Y) / k | 0) * s.w + Math.min(s.w - 1, ((x + .5) / g + X) / k | 0)] > 60) mk[y * w2 + x] = 1;
       { const t = new Uint8Array(mk.length); for (let y = 0; y < h2; y++) for (let x = 0, l = -1e9; x < w2; x++) { const i = y * w2 + x; if (mk[i]) l = x; if (x - l <= rr) t[i] = 1; } for (let y = 0; y < h2; y++) for (let x = w2 - 1, l = 1e9; x >= 0; x--) { const i = y * w2 + x; if (mk[i]) l = x; if (l - x <= rr) t[i] = 1; } for (let x = 0; x < w2; x++) { for (let y = 0, l = -1e9; y < h2; y++) { const i = y * w2 + x; if (t[i]) l = y; if (y - l <= rr) mk[i] = 1; } for (let y = h2 - 1, l = 1e9; y >= 0; y--) { const i = y * w2 + x; if (t[i]) l = y; if (l - y <= rr) mk[i] = 1; } } }
       let ud; aiHvil(); try {
-        const LG = st < 110 ? 256 : 384, q = LG / Math.max(w, h), [, , lille] = lav(Math.max(64, Math.round(w * q / 16) * 16), Math.max(64, Math.round(h * q / 16) * 16));
+        // er hullet meget stort, ser modellen bedre helheden (vinduer, brædder, karme) i det lille format; skarpheden kommer bagefter
+        const LG = st < 110 || tykkelse(M, x0, y0, x1, y1) * 384 / Math.max(uw, uh) > 130 ? 256 : 384, q = LG / Math.max(w, h), [, , lille] = lav(Math.max(64, Math.round(w * q / 16) * 16), Math.max(64, Math.round(h * q / 16) * 16));
         // modellen kan ikke selv fortælle, hvor langt den er; linjen følger telefonens egen fart fra sidste gang
         fjern.ur = px => { let ms = 45; try { ms = +localStorage.viskFart || 45; } catch { } const t0 = Date.now(), tot = px / 1000 * ms; clearInterval(ur); const vis = () => pille(pl.length > 1 ? `Fylder ud (${no + 1} af ${pl.length})` : 'Fylder hullet ud', 1 - Math.exp(-1.9 * (Date.now() - t0) / tot)); vis(); ur = setInterval(vis, 200); fjern.slut = () => { clearInterval(ur); try { localStorage.viskFart = Math.round((Date.now() - t0) / px * 1000); } catch { } }; };
         ud = (await viskSpørg({ op: 'udfyld', im, lille, maske: mk })).data; fjern.slut?.();
