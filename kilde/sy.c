@@ -106,3 +106,35 @@ EX(sy) i32 sy(i32 w,i32 h,f32*Q_,f32*B_,const u8*L,i32*oy,i32*ox,i32 K1,i32 K2,f
     if(!aend)break;}
   for(i32 i=0;i<n;i++)oy[i]=ox[i]=0;for(i32 i=0;i<gn;i++){i32 p=PX(i);oy[p]=LY[l[i]];ox[p]=LX[l[i]];}
   return nl;}
+
+/* ---- vaev et moenster ----
+   D: detaljerne alene (uden lys og skygge), K: hvor ren kilden er (0-1), CQ/CB: farven i store traek hos kilde og maal,
+   EQ/TF: uro hos kilden og den uro, maalet burde have. Finder forskydninger, der daekker hullet med rene kilder, og skaerer dem sammen. */
+EX(vaev) i32 vaev(i32 w,i32 h,f32*D,const f32*K,const f32*CQ,const f32*CB,const f32*EQ,const f32*TF,const u8*L,i32*oy,i32*ox,i32 K1,i32 K2,i32 skift,i32 runder){
+  W=w;H=h;Q=D;SK=skift*4;sd=777;i32 n=w*h;u8*ok=tag(n),*ok2=tag(n),*ri=tag(n);f32*tmp=tag((2*w+1)*(2*h+1)*4+n*12);
+  for(i32 y=0;y<h;y++)for(i32 x=0;x<w;x++){u8 g=1;for(i32 e=-1;e<2;e++)for(i32 f=-1;f<2;f++){i32 Y=y+e,X=x+f;if(Y>=0&&X>=0&&Y<h&&X<w&&L[Y*w+X])g=0;}ok[y*w+x]=g;}
+  i32*mal=tag(n*4),nm=0,*kil=tag(n*4),nk=0,*mr=tag(n*4),nr=0;i32 a0=w,b0=h,a1=-1,b1=-1;
+  for(i32 y=0;y<h;y++)for(i32 x=0;x<w;x++){i32 i=y*w+x;if(L[i]){mal[nm++]=i;if(x<a0)a0=x;if(x>a1)a1=x;if(y<b0)b0=y;if(y>b1)b1=y;}ok2[i]=x>=PR&&y>=PR&&x<w-PR&&y<h-PR&&ok[i]&&K[i]>.9f;if(ok2[i]){kil[nk++]=i;}ri[i]=ok2[i];if(ri[i])mr[nr++]=i;}
+  if(!nm||nk<150)return 0;
+  #define PRIS(p,s) ({const f32*u=CQ+(s)*3,*v=CB+(p)*3;f32 lu=u[0]*.114f+u[1]*.587f+u[2]*.299f+8,lv=v[0]*.114f+v[1]*.587f+v[2]*.299f+8,g=lv/lu,c_=fab(u[0]*g-v[0])+fab(u[1]*g-v[1])+fab(u[2]*g-v[2]);f32 l_=fab(lv-lu);if(g>2.1f||g<.48f)l_+=400;f32 e=EQ[s]-TF[p];e=e<0?-1.5f*e:e*(1+e*.25f);f32 r_=(1-K[s])*220+c_*2.2f+l_*.35f+e*5;r_>400?400:r_;})
+  LY=tag((K1+K2+1)*4);LX=tag((K1+K2+1)*4);LY[0]=LX[0]=0;i32 nl=1,*ty=tag(400),*tx=tag(400);
+  // moenstrets egne spring
+  i32*nn=tag(n*4);f32*co=tag(n*4),*hi=tag((2*w+1)*(2*h+1)*4);i32 md=(w>h?w:h)/22;if(md<8)md=8;pm(D,mr,nr,ri,ok2,kil,nk,nn,co,md,4);nul(hi,(2*w+1)*(2*h+1)*4);
+  for(i32 t=0;t<nr;t++){i32 i=mr[t],j=nn[i];if(j>=0)hi[(j/w-i/w+h)*(2*w+1)+j%w-i%w+w]+=eks(co[i]/147/40);}
+  i32 k=toppe(hi,tmp,K1,3,ty,tx);
+  // hvor god er en forskydning for hele hullet? tag dem, der tilsammen daekker bedst
+  i32 ns=nm<900?nm:900,*pr=tag(ns*4);f32*bed=tag(ns*4);for(i32 a=0;a<ns;a++){pr[a]=mal[(i32)((f32)a*nm/ns)];bed[a]=400;}
+  for(i32 a=0;a<k&&nl<=K1;a++){f32 g=0;for(i32 t=0;t<ns;t++){i32 p=pr[t],y=p/w+ty[a],x=p%w+tx[a];if(y<0||x<0||y>=h||x>=w||!ok[y*w+x])continue;f32 c=PRIS(p,y*w+x);if(c<400)g+=400-c;}if(g<ns*6)continue;LY[nl]=ty[a];LX[nl++]=tx[a];for(i32 t=0;t<ns;t++){i32 p=pr[t],y=p/w+ty[a],x=p%w+tx[a];if(y<0||x<0||y>=h||x>=w||!ok[y*w+x])continue;f32 c=PRIS(p,y*w+x)+20;if(c<bed[t])bed[t]=c;}}
+  i32 st=(w>h?w:h)/40;if(st<4)st=4;for(i32 g=0;g<K2;g++){f32 bg=ns*1.5f;i32 by=0,bx=0;for(i32 f=0;f<420;f++){i32 p=pr[rn(ns)],s=kil[rn(nk)],dy=s/w-p/w,dx=s%w-p%w;f32 v=0;for(i32 t=f&1;t<ns;t+=2){i32 q=pr[t],y=q/w+dy,x=q%w+dx;if(y<0||x<0||y>=h||x>=w||!ok[y*w+x])continue;f32 c=PRIS(q,y*w+x)+fab(dy)*.12f;if(c<bed[t])v+=bed[t]-c;}v*=2;if(v>bg){bg=v;by=dy;bx=dx;}}
+    if(!by&&!bx)break;LY[nl]=by;LX[nl++]=bx;for(i32 t=0;t<ns;t++){i32 q=pr[t],y=q/w+by,x=q%w+bx;if(y<0||x<0||y>=h||x>=w||!ok[y*w+x])continue;f32 c=PRIS(q,y*w+x)+fab(by)*.12f;if(c<bed[t])bed[t]=c;}}
+  a0=cl(a0-1,0,w-1);b0=cl(b0-1,0,h-1);a1=cl(a1+1,0,w-1);b1=cl(b1+1,0,h-1);gw=a1-a0+1;gh=b1-b0+1;gn=gw*gh;D4[0]=-1;D4[1]=1;D4[2]=-gw;D4[3]=gw;
+  i32*DC=tag(nl*gn*4);GY=tag(nl*gn);u8*l=tag(gn);cap=tag(gn*16);tr=tag(gn*4);nx=tag(gn*4);ts=tag(gn*4);di=tag(gn*4);orp=tag(gn*8);tree=tag(gn);par=tag(gn);if(!par)return -1;const i32 INF=4000000;
+  for(i32 a=0;a<nl;a++)for(i32 y=0;y<gh;y++)for(i32 x=0;x<gw;x++){i32 pi=y*gw+x,p=(y+b0)*w+x+a0,yy=y+b0+LY[a],xx=x+a0+LX[a],g=yy>=0&&yy<h&&xx>=0&&xx<w&&ok[yy*w+xx];if(!a)g=!L[p];GY[a*gn+pi]=g;if(!L[p])DC[a*gn+pi]=a?INF:0;else if(!a||!g)DC[a*gn+pi]=INF;else DC[a*gn+pi]=(i32)(.5f*(PRIS(p,yy*w+xx)+fab(LY[a])*.12f));}
+  for(i32 i=0;i<gn;i++){i32 b=0,v=DC[i];for(i32 a=1;a<nl;a++)if(DC[a*gn+i]<v){v=DC[a*gn+i];b=a;}l[i]=b;}
+  u8*l2=tag(gn);
+  for(i32 g=0;g<runder;g++){i32 aend=0;for(i32 a=1;a<nl;a++){nul(cap,gn*16);i32 bar=0;for(i32 i=0;i<gn;i++){i32 d1=DC[a*gn+i],d0=DC[l[i]*gn+i];if(l[i]==a)d0=d1=0;tr[i]=d1-d0;if(d1<INF)bar++;}if(!bar)continue;
+    for(i32 i=0;i<gn;i++)for(i32 d=1;d<4;d+=2){if(!kant(i,d))continue;i32 j=i+D4[d];if(l[i]==0&&l[j]==0)continue;i32 p=PX(i),q=PX(j),A=som(p,q,i,j,l[i],l[j]),C=som(p,q,i,j,a,l[j]),Bc=som(p,q,i,j,l[i],a);tr[i]+=C-A;tr[j]-=C;i32 c=Bc+C-A;if(c>0)cap[i*4+d]+=c;}
+    flow();i32 nyt=0;for(i32 i=0;i<gn;i++){l2[i]=(tree[i]==2&&GY[a*gn+i]&&L[PX(i)])?a:l[i];nyt+=l2[i]!=l[i];}if(!nyt)continue;
+    double E0=0,E1=0;for(i32 i=0;i<gn;i++){E0+=DC[l[i]*gn+i];E1+=DC[l2[i]*gn+i];for(i32 d=1;d<4;d+=2)if(kant(i,d)){i32 j=i+D4[d];if(l[i]!=l[j])E0+=som(PX(i),PX(j),i,j,l[i],l[j]);if(l2[i]!=l2[j])E1+=som(PX(i),PX(j),i,j,l2[i],l2[j]);}}
+    if(E1<E0){for(i32 i=0;i<gn;i++)l[i]=l2[i];aend+=nyt;}}if(!aend)break;}
+  for(i32 i=0;i<n;i++)oy[i]=ox[i]=0;for(i32 i=0;i<gn;i++){i32 p=PX(i);oy[p]=LY[l[i]];ox[p]=LX[l[i]];}return nl;}

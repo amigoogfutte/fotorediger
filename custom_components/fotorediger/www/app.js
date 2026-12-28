@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 Motor.opskrift = Object.fromEntries(Object.entries(EFFEKTER).map(([k, v]) => [k, v[1]]));
 const $ = s => document.querySelector(s), el = (t, a = {}, ...b) => { const e = document.createElement(t); for (const k in a) k === 'class' ? e.className = a[k] : k.startsWith('on') ? e.addEventListener(k.slice(2), a[k]) : k === 'html' ? e.innerHTML = a[k] : a[k] === false || a[k] == null || e.setAttribute(k, a[k]); e.append(...b.filter(x => x != null)); return e; };
 const kl = (x, a, b) => Math.min(b, Math.max(a, x)), kopi = o => JSON.parse(JSON.stringify(o));
@@ -255,7 +255,7 @@ function slorPanel(u, i) {
 function viskPanel(u, i) {
   const n = stregM && stregM.brugt; u.append(chip('Mal til', !!penLæg, () => { penLæg = 1; bygPanel(); }), chip('Visk af', !penLæg, () => { penLæg = 0; bygPanel(); }), chip('Hele tingen', heleTing, () => { heleTing = !heleTing; bygPanel(); }));
   i.append(skyder('pens', penStr()), el('div', { class: 'ræk', style: 'padding:10px 16px' }, el('button', { class: 'knap stor', id: 'fjern', style: 'flex:1', disabled: !n || fjern.i || null, onclick: fjern }, 'Fjern det røde'), el('button', { class: 'knap', style: 'min-height:50px', disabled: !n || null, onclick: () => { nyStreg(); bygPanel(); tegnSnart(); } }, 'Ryd')));
-  i.append(el('p', { class: 'tekst' }, !penLæg ? 'Mal hen over det røde, der skal blive på billedet.' : heleTing ? 'Mal en streg hen over det, der skal væk, så finder jeg resten af tingen. Tag gerne skyggen med.' : 'Mal hen over alt det, der skal væk. Tag gerne skyggen med.'));
+  i.append(el('p', { class: 'tekst' }, !penLæg ? 'Mal hen over det røde, der skal blive på billedet.' : heleTing ? 'Mal en streg hen over det, der skal væk, så finder jeg resten af tingen. Det bliver pænest, når du maler det hele, også skyggen, før du trykker på Fjern.' : 'Mal hen over alt det, der skal væk, også skyggen. Det bliver pænest, når det hele fjernes på én gang.'));
 }
 function skaerPanel(u, i) {
   const F = [['fri', 'Fri'], ['org', 'Original'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['2:3', '2:3'], ['9:16', '9:16'], ['5:4', '5:4'], ['4:3', '4:3'], ['3:2', '3:2'], ['16:9', '16:9']];

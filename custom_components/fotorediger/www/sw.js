@@ -1,5 +1,5 @@
 // Gemmer appen på enheden, så den også virker uden internet.
-const CACHE = 'fotorediger-v1.6.0', STOR = 'fotorediger-stor-1';
+const CACHE = 'fotorediger-v1.7.0', STOR = 'fotorediger-stor-1';
 const FILES = ['./index.html', './motor.js', './stemninger.js', './app.js', './ai.js', './visker.js', './sy.wasm', './skarp.wasm', './manifest.webmanifest', './skrift/fg.woff2', './icon-180.png', './icon-192.png'];
 const HIMLE = ['sommer', 'slor', 'skydaekke', 'guld', 'solnedgang', 'rosa', 'blaatime', 'uvejr', 'stjerner', 'nordlys'].map(n => new URL(`./himmel/${n}-s.jpg`, self.location).pathname);
 const SCOPE = new URL('./', self.location).pathname;

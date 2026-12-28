@@ -7,7 +7,7 @@ Billedredigering til telefon og computer, leveret af din egen Home Assistant. Bi
 - **Folk:** hud, ansigt, øjne, mund og form
 - **Slør:** bag motivet eller efter afstand
 - **Gør skarpt** (under Justér): måler, hvor uskarpt billedet er, og tegner kanter og detaljer op igen. Styrken kan ændres bagefter, og ansigter behandles for sig
-- **Visk ud:** mal en streg over det, der skal væk. Appen finder selv resten af tingen, finder på, hvad der er bagved, og syr det sammen af ægte stykker af billedet, så fliser og blade bliver skarpe. Hentes første gang (ca. 67 MB)
+- **Visk ud:** mal en streg over det, der skal væk. Appen finder selv resten af tingen, finder på, hvad der er bagved, og syr det sammen af ægte stykker af billedet, så fliser og blade bliver skarpe. I store huller væves fladens eget mønster (fuger, sten, græs) ind igen. Hentes første gang (ca. 67 MB)
 - **Ét tryk:** 10 egne effekter (Julelys, Vinteraften, Byens lys, Solstrejf, Flot portræt m.fl.), der retter fladt lys og lægger stemning på. Vises på dit eget foto
 - **Stemning:** 24 egne farvestemninger
 - **Lys og glød:** varme lamper, glød om lyset, kølige skygger og dybere himmel
